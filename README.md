@@ -102,10 +102,10 @@ Le decisioni principali, ognuna presa dopo una misura:
 - [x] RAG sui documenti e prima misura sulla griglia di domande
 - [x] Tool dedicati `cerca_testo` e `scheda_itinerario`, griglia estesa a 16 domande
 - [x] Output strutturato con Pydantic, id verificati nel codice
-- [x] Richiesta di pacchetto sotto approvazione (M4)
-- [x] MCP con Trello: card per ogni richiesta approvata, con idempotenza (M4)
-- [x] Generatore e critico sui numeri, misurato su una griglia trappola (M4)
-- [ ] API FastAPI collegata al frontend, deploy (M5)
+- [x] Richiesta di pacchetto sotto approvazione
+- [x] MCP con Trello: card per ogni richiesta approvata, con idempotenza
+- [x] Generatore e critico sui numeri, misurato su una griglia trappola
+- [ ] API FastAPI collegata al frontend, deploy
 
 ## Crediti
 
