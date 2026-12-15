@@ -1,0 +1,21 @@
+"""API di OnTheRoad. Da backend/:  uvicorn api.main:app --reload"""
+
+import logging
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from api.routes import domande, salute
+from config import CONFIG
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+
+app = FastAPI(title="OnTheRoad API")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CONFIG["origini_chat"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
+app.include_router(salute.router)
+app.include_router(domande.router)

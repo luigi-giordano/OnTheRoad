@@ -1,4 +1,5 @@
 """CONFIG unico del progetto (come da M3·L2): tutti i parametri in un posto solo."""
+import os
 from pathlib import Path
 
 BASE = Path(__file__).parent
@@ -16,7 +17,7 @@ CONFIG = {
     # Usa lo stesso modello dell'assistente di M3·L12.
     "modello": "gpt-5.6-luna",
     "max_turns": 10,
-    "sessioni_db": BASE / "sessioni.db",
+    "sessioni_db": Path(os.environ.get("SESSIONI_DB", BASE / "sessioni.db")),
     # --- critico dei numeri (M4·L12): interruttore per misurare con e senza ---
     "critico": True,
     "critico_giri": 2,  # revisioni massime, decise dal codice
@@ -27,6 +28,14 @@ CONFIG = {
     "mcp_token_dir": BASE.parent / ".mcp-token",
     "trello_board": "Richieste OnTheRoad",
     "trello_lista_nuove": "Nuove",
+    # --- API (M5): configurazione dall'ambiente, default locali ---
+    "origini_chat": [
+        o.strip()
+        for o in os.environ.get("ORIGINI_CHAT", "http://127.0.0.1:5500").split(",")
+        if o.strip()
+    ],
+    # secondi: con il critico una risposta può fare fino a 2 revisioni
+    "api_timeout": float(os.environ.get("API_TIMEOUT", "90")),
     # --- sicurezza query_db (M3·L8) ---
     "limite_righe": 50,
 }

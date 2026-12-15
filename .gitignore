@@ -16,6 +16,8 @@ backend/sessioni.db
 backend/dati/richieste.db
 chroma/
 backend/chroma/
+*.db-wal
+*.db-shm
 
 # editor / OS
 .vscode/

@@ -43,7 +43,7 @@ from trello_mcp import crea_card_richiesta, server_trello
 
 load_dotenv()
 
-ISTRUZIONI = """Sei l'assistente di viaggio di OnTheRoad, piattaforma di itinerari in moto.
+_BASE = """Sei l'assistente di viaggio di OnTheRoad, piattaforma di itinerari in moto.
 Rispondi in italiano, in modo pratico e conciso.
 
 Hai due fonti:
@@ -66,7 +66,9 @@ Regole:
   vaccinazioni, consigli), anche se è stato nominato in un messaggio precedente,
   usa scheda_itinerario con il suo id.
 
-Richieste di pacchetti:
+"""
+
+_RICHIESTE_TERMINALE = """Richieste di pacchetti:
 - Se l'utente vuole acquistare un pacchetto (Essenziale, Completo, Su misura) per un
   itinerario, servono nome, email, itinerario e pacchetto. Chiedi quelli che mancano,
   senza inventarli. Le date o le esigenze vanno nel messaggio (vuoto se non le dice).
@@ -75,7 +77,17 @@ Richieste di pacchetti:
 - Dopo il salvataggio conferma numero e prezzo restituiti dal tool, e che arriverà
   un'email con il link di pagamento.
 
-Revisioni:
+"""
+
+_RICHIESTE_ONLINE = """Richieste di pacchetti:
+- Online non puoi registrare richieste. Se l'utente vuole acquistare un pacchetto
+  (Essenziale, Completo, Su misura), non chiedere nome o email e non promettere
+  nessun salvataggio: indirizzalo alla pagina Offerte del sito, dove può richiederlo.
+  Prezzi e contenuti dei pacchetti li trovi con cerca_documenti.
+
+"""
+
+_CODA = """Revisioni:
 - Un messaggio che inizia con "[Revisione interna]" viene dal controllo dei numeri,
   non dall'utente. Correggi la tua ultima risposta seguendo l'indicazione: verifica
   i numeri con i tool o toglili. Rispondi come se fosse la prima risposta all'utente,
@@ -87,6 +99,9 @@ Formato della risposta:
   itinerari di cui parli. Prendili dai risultati dei tool, non inventarli.
   Lista vuota se la risposta non riguarda itinerari specifici.
 """
+
+ISTRUZIONI = _BASE + _RICHIESTE_TERMINALE + _CODA
+ISTRUZIONI_ONLINE = _BASE + _RICHIESTE_ONLINE + _CODA
 
 
 @function_tool
@@ -201,16 +216,29 @@ async def registra_richiesta(richiesta: Richiesta) -> str:
     )
 
 
+TOOL_LETTURA = [query_db, scheda_itinerario, cerca_testo, cerca_documenti]
+
+# Terminale: i quattro tool di lettura più registra_richiesta (approvata dall'operatore).
 agente = Agent(
     name="Assistente OnTheRoad",
     instructions=ISTRUZIONI,
     model=CONFIG["modello"],
-    tools=[query_db, scheda_itinerario, cerca_testo, cerca_documenti, registra_richiesta],
+    tools=[*TOOL_LETTURA, registra_richiesta],
+    output_type=RispostaAgente,
+)
+
+# Online (API): solo lettura, niente registra_richiesta e niente Trello,
+# perché lato server non c'è un operatore davanti al terminale.
+agente_online = Agent(
+    name="Assistente OnTheRoad (online)",
+    instructions=ISTRUZIONI_ONLINE,
+    model=CONFIG["modello"],
+    tools=list(TOOL_LETTURA),
     output_type=RispostaAgente,
 )
 
 
-async def gestisci_approvazioni(risultato, sessione):
+async def gestisci_approvazioni(risultato, sessione, agente_usato=None):
     """Ciclo di approvazione (M4·L5): finché l'agente si ferma su un tool
     da approvare, mostra il riepilogo costruito dal codice e chiede sì o no.
 
@@ -218,6 +246,7 @@ async def gestisci_approvazioni(risultato, sessione):
     inesistente vengono rifiutati con un motivo che indica al modello la strada.
     Un no dell'operatore senza motivo ferma il modello; con un motivo lo guida.
     """
+    agente_usato = agente_usato or agente
     while risultato.interruptions:
         stato = risultato.to_state()
         for item in risultato.interruptions:
@@ -258,15 +287,22 @@ async def gestisci_approvazioni(risultato, sessione):
                 stato.reject(item, rejection_message=motivo or None)
                 print("  [rifiutata]")
         risultato = await Runner.run(
-            agente, stato, session=sessione, max_turns=CONFIG["max_turns"]
+            agente_usato, stato, session=sessione, max_turns=CONFIG["max_turns"]
         )
     return risultato
 
 
-async def con_critico(domanda: str, risultato, sessione) -> RispostaAgente:
+async def con_critico(
+    domanda: str, risultato, sessione, agente_usato=None, approvazioni=True, registro=None
+) -> RispostaAgente:
     """Generatore e critico (M4·L12): controlla i numeri della risposta e, se il
     critico la boccia, chiede all'agente di correggerla. Al massimo
-    CONFIG["critico_giri"] revisioni: il numero di giri lo decide il codice."""
+    CONFIG["critico_giri"] revisioni: il numero di giri lo decide il codice.
+
+    Default = terminale. L'API passa l'agente online, approvazioni=False (nessun
+    input(): non c'è un operatore) e un `registro` dove raccogliere i risultati
+    delle revisioni, per contare tool e token di tutti i giri."""
+    agente_usato = agente_usato or agente
     risposta: RispostaAgente = risultato.final_output
     if not CONFIG["critico"]:
         return risposta
@@ -285,10 +321,13 @@ async def con_critico(domanda: str, risultato, sessione) -> RispostaAgente:
             return risposta
         print(f"  [revisione {giro + 1}] {critica.cosa_cambiare}")
         risultato = await Runner.run(
-            agente, f"{MARCATORE} {critica.cosa_cambiare}",
+            agente_usato, f"{MARCATORE} {critica.cosa_cambiare}",
             session=sessione, max_turns=CONFIG["max_turns"],
         )
-        risultato = await gestisci_approvazioni(risultato, sessione)
+        if registro is not None:
+            registro.append(risultato)
+        if approvazioni:
+            risultato = await gestisci_approvazioni(risultato, sessione, agente_usato)
         risposta = risultato.final_output
     return risposta
 
