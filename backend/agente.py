@@ -6,10 +6,12 @@ Quattro tool in lettura su due fonti:
 - cerca_testo        → nomi e codici in tutti i testi degli itinerari (UNION ALL nel codice)
 - cerca_documenti    → testi del sito e guide (FAQ, pacchetti, normative)
 
-Un tool che scrive, sotto approvazione:
-- registra_richiesta → richiesta di un pacchetto know-how, salvata in richieste.db
-                       solo dopo il sì dell'operatore (gestisci_approvazioni),
-                       poi card nella board Trello via MCP (trello_mcp.py)
+Due tool che scrivono, uno per strada:
+- registra_richiesta → solo terminale: richiesta di un pacchetto know-how, salvata
+                       in richieste.db come 'approvata' solo dopo il sì dell'operatore
+                       (gestisci_approvazioni), poi card Trello via MCP (trello_mcp.py)
+- invia_richiesta    → solo online: salva la richiesta 'in_attesa', senza approvazione
+                       nel run; la approverà un operatore
 
 Output strutturato: RispostaAgente (testo + id degli itinerari citati).
 Critico dei numeri (critico.py): ogni numero della risposta deve venire dalle fonti,
@@ -32,9 +34,11 @@ from critico import MARCATORE, fonti_dalla_sessione, valuta
 from modelli import Richiesta, RispostaAgente
 from strumenti import (
     PREZZI_PACCHETTI,
+    ItinerarioInesistente,
     carica_itinerario,
     cerca_nei_testi,
     esegui_select,
+    metti_in_coda,
     riepilogo_richiesta,
     salva_richiesta,
     scheda_come_testo,
@@ -80,9 +84,15 @@ _RICHIESTE_TERMINALE = """Richieste di pacchetti:
 """
 
 _RICHIESTE_ONLINE = """Richieste di pacchetti:
-- Online non puoi registrare richieste. Se l'utente vuole acquistare un pacchetto
-  (Essenziale, Completo, Su misura), non chiedere nome o email e non promettere
-  nessun salvataggio: indirizzalo alla pagina Offerte del sito, dove può richiederlo.
+- Se l'utente vuole acquistare un pacchetto (Essenziale, Completo, Su misura) per un
+  itinerario, servono nome, email, itinerario e pacchetto. Chiedi quelli che mancano,
+  senza inventarli. Le date o le esigenze vanno nel messaggio (vuoto se non le dice).
+- Quando hai tutti i dati, usa invia_richiesta. Non viene approvata subito: resta IN
+  ATTESA finché un operatore la conferma.
+- Dopo l'invio conferma numero e prezzo restituiti dal tool e che la richiesta è IN
+  ATTESA di conferma: non dire che è approvata né pagata. Un operatore la confermerà
+  via email con il link di pagamento.
+- In alternativa l'utente può usare il modulo della pagina Offerte del sito.
   Prezzi e contenuti dei pacchetti li trovi con cerca_documenti.
 
 """
@@ -190,7 +200,7 @@ async def registra_richiesta(richiesta: Richiesta) -> str:
             f"Errore: l'itinerario '{richiesta.itinerary_id}' non esiste. "
             "Usa query_db per vedere gli id disponibili."
         )
-    numero = salva_richiesta(richiesta)
+    numero = salva_richiesta(richiesta, "approvata")  # dopo il sì dell'operatore
     prezzo = PREZZI_PACCHETTI[richiesta.package]
     print(f"  [richiesta] n. {numero} salvata")
 
@@ -216,6 +226,29 @@ async def registra_richiesta(richiesta: Richiesta) -> str:
     )
 
 
+@function_tool
+def invia_richiesta(richiesta: Richiesta) -> str:
+    """Invia la richiesta di un pacchetto know-how per un itinerario.
+    Va usata solo quando l'utente ha dato nome, email, itinerario e pacchetto.
+    La richiesta resta in attesa: un operatore la confermerà.
+
+    Args:
+        richiesta: i dati della richiesta, come nel modulo della pagina Offerte.
+    """
+    try:
+        numero, prezzo = metti_in_coda(richiesta)
+    except ItinerarioInesistente:
+        return (
+            f"Errore: l'itinerario '{richiesta.itinerary_id}' non esiste. "
+            "Usa query_db per vedere gli id disponibili."
+        )
+    return (
+        f"Richiesta n. {numero} ricevuta, IN ATTESA di conferma: "
+        f"pacchetto {richiesta.package}, €{prezzo}. "
+        "Un operatore la confermerà via email con il link di pagamento."
+    )
+
+
 TOOL_LETTURA = [query_db, scheda_itinerario, cerca_testo, cerca_documenti]
 
 # Terminale: i quattro tool di lettura più registra_richiesta (approvata dall'operatore).
@@ -227,13 +260,14 @@ agente = Agent(
     output_type=RispostaAgente,
 )
 
-# Online (API): solo lettura, niente registra_richiesta e niente Trello,
-# perché lato server non c'è un operatore davanti al terminale.
+# Online (API): i quattro tool di lettura più invia_richiesta, che salva la richiesta
+# 'in_attesa' (la approverà un operatore). Niente registra_richiesta e niente Trello:
+# lato server non c'è un operatore davanti al terminale.
 agente_online = Agent(
     name="Assistente OnTheRoad (online)",
     instructions=ISTRUZIONI_ONLINE,
     model=CONFIG["modello"],
-    tools=list(TOOL_LETTURA),
+    tools=[*TOOL_LETTURA, invia_richiesta],
     output_type=RispostaAgente,
 )
 

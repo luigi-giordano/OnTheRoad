@@ -119,7 +119,7 @@ def test_finestra_scorrevole_e_pulizia(client, modello, monkeypatch):
     # un altro IP fa scattare la pulizia: l'IP vecchio sparisce dalla memoria
     altro = {**HEADER_OK, "Fly-Client-IP": "9.9.9.9"}
     assert client.post("/ask", json=CORPO, headers=altro).status_code == 200
-    assert list(sicurezza._richieste) == ["9.9.9.9"]
+    assert list(sicurezza.limita_richieste.richieste) == ["9.9.9.9"]
     assert client.post("/ask", json=CORPO, headers=HEADER_OK).status_code == 200
 
 

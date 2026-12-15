@@ -23,7 +23,8 @@ CONFIG = {
     "critico_giri": 2,  # revisioni massime, decise dal codice
     "critico_max_fonti": 15000,  # caratteri di fonti mandati al critico
     # --- richieste di pacchetti (M4: scrittura sotto approvazione) ---
-    "richieste_db": BASE / "dati" / "richieste.db",
+    # online sta sul volume (RICHIESTE_DB), come SESSIONI_DB
+    "richieste_db": Path(os.environ.get("RICHIESTE_DB", BASE / "dati" / "richieste.db")),
     # --- MCP Trello (M4·L8): token OAuth, fuori da git ---
     "mcp_token_dir": BASE.parent / ".mcp-token",
     "trello_board": "Richieste OnTheRoad",
@@ -39,6 +40,9 @@ CONFIG = {
     # rate limit di /ask per IP: finestra scorrevole
     "rate_limit_richieste": 10,
     "rate_limit_finestra": 60,  # secondi
+    # rate limit di POST /richieste (pubblico), contatore separato da /ask
+    "rate_limit_pacchetti": 5,
+    "rate_limit_pacchetti_finestra": 600,  # secondi
     # --- sicurezza query_db (M3·L8) ---
     "limite_righe": 50,
 }

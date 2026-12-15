@@ -212,23 +212,21 @@ async def crea_card_richiesta(
 
 
 async def sincronizza() -> None:
-    """Crea le card mancanti per tutte le richieste in richieste.db.
+    """Crea le card mancanti per le richieste APPROVATE in richieste.db.
 
     Serve se Trello non era raggiungibile al momento dell'approvazione.
     Grazie all'idempotenza si può lanciare quante volte si vuole:
     le richieste che hanno già la card vengono saltate.
     """
-    import sqlite3
-
-    from strumenti import carica_itinerario
+    from strumenti import apri_richieste_db, carica_itinerario
 
     if not CONFIG["richieste_db"].exists():
         print("  [trello] nessuna richiesta salvata")
         return
-    con = sqlite3.connect(CONFIG["richieste_db"])
+    con = apri_richieste_db()  # migra un DB vecchio, se serve
     righe = con.execute(
         "SELECT id, itinerary_id, package, prezzo_eur, name, email, message"
-        " FROM richieste ORDER BY id"
+        " FROM richieste WHERE stato = 'approvata' ORDER BY id"
     ).fetchall()
     con.close()
     async with server_trello() as trello:

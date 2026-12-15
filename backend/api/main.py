@@ -5,7 +5,7 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routes import domande, salute
+from api.routes import domande, richieste, salute
 from config import CONFIG
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
@@ -19,3 +19,4 @@ app.add_middleware(
 )
 app.include_router(salute.router)
 app.include_router(domande.router)
+app.include_router(richieste.router)

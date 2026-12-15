@@ -172,6 +172,7 @@ def test_terminale_ha_registra_richiesta_e_online_no():
     assert "registra_richiesta" in _nomi_tool(modulo_agente.agente)
     assert _nomi_tool(modulo_agente.agente_online) == {
         "query_db", "scheda_itinerario", "cerca_testo", "cerca_documenti",
+        "invia_richiesta",
     }
 
 
