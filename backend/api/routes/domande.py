@@ -7,15 +7,17 @@ import uuid
 
 from agents import Runner, SQLiteSession
 from agents.exceptions import MaxTurnsExceeded
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from openai import APIConnectionError, APIError, InternalServerError, RateLimitError
 
 from agente import agente_online, con_critico
 from api.models.domande import DomandaIn, RispostaOut
+from api.sicurezza import limita_richieste, richiedi_password
 from config import CONFIG
 from strumenti import carica_itinerario
 
-router = APIRouter()
+# Ordine: prima la password, poi il limite.
+router = APIRouter(dependencies=[Depends(richiedi_password), Depends(limita_richieste)])
 log = logging.getLogger("api.domande")
 
 

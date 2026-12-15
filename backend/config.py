@@ -36,6 +36,9 @@ CONFIG = {
     ],
     # secondi: con il critico una risposta può fare fino a 2 revisioni
     "api_timeout": float(os.environ.get("API_TIMEOUT", "90")),
+    # rate limit di /ask per IP: finestra scorrevole
+    "rate_limit_richieste": 10,
+    "rate_limit_finestra": 60,  # secondi
     # --- sicurezza query_db (M3·L8) ---
     "limite_righe": 50,
 }

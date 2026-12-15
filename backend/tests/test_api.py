@@ -42,7 +42,7 @@ def _chiamata(nome, argomenti, entrata=7, uscita=3):
 def client(tmp_path, monkeypatch):
     monkeypatch.setitem(CONFIG, "sessioni_db", tmp_path / "sessioni.db")
     monkeypatch.setitem(CONFIG, "critico", False)
-    return TestClient(app)
+    return TestClient(app, headers={"Authorization": "Bearer password-di-prova"})
 
 
 @pytest.fixture

@@ -15,7 +15,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=CONFIG["origini_chat"],
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 app.include_router(salute.router)
 app.include_router(domande.router)
