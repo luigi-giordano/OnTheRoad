@@ -307,6 +307,80 @@ def metti_in_coda(r: Richiesta) -> tuple[int, int]:
     return numero, PREZZI_PACCHETTI[r.package]
 
 
+class RichiestaNonTrovata(LookupError):
+    """Nessuna richiesta con quel numero."""
+
+
+class RichiestaGiaGestita(ValueError):
+    """La richiesta non è più 'in_attesa': approvata o rifiutata da qualcuno."""
+
+
+_COLONNE_RICHIESTA = (
+    "id AS numero, creata, itinerary_id AS itinerario_id, package AS pacchetto,"
+    " prezzo_eur, name AS nome, email, message AS messaggio, stato, motivo"
+)
+
+
+def _con_titolo(riga: sqlite3.Row) -> dict:
+    d = dict(riga)
+    it = carica_itinerario(d["itinerario_id"])
+    d["itinerario_titolo"] = it.title if it else d["itinerario_id"]
+    return d
+
+
+def elenco_richieste(stato: str) -> list[dict]:
+    """Le richieste in un dato stato, dalla più vecchia, con il titolo dell'itinerario."""
+    if stato not in STATI:
+        raise ValueError(f"stato non valido: {stato!r}")
+    con = apri_richieste_db()
+    con.row_factory = sqlite3.Row
+    try:
+        righe = con.execute(
+            f"SELECT {_COLONNE_RICHIESTA} FROM richieste WHERE stato = ? ORDER BY id", (stato,)
+        ).fetchall()
+    finally:
+        con.close()
+    return [_con_titolo(r) for r in righe]
+
+
+def leggi_richiesta(numero: int) -> dict | None:
+    con = apri_richieste_db()
+    con.row_factory = sqlite3.Row
+    try:
+        riga = con.execute(
+            f"SELECT {_COLONNE_RICHIESTA} FROM richieste WHERE id = ?", (numero,)
+        ).fetchone()
+    finally:
+        con.close()
+    return _con_titolo(riga) if riga else None
+
+
+def cambia_stato(numero: int, nuovo_stato: str, motivo: str | None = None) -> None:
+    """Porta una richiesta da 'in_attesa' ad 'approvata' o 'rifiutata'.
+
+    Atomico: UPDATE ... WHERE id=? AND stato='in_attesa' e controllo delle righe
+    toccate, così due approvazioni insieme non passano entrambe. Unico modo
+    online di uscire da 'in_attesa': lo usano solo gli endpoint dell'operatore.
+    """
+    if nuovo_stato not in ("approvata", "rifiutata"):
+        raise ValueError(f"stato non valido: {nuovo_stato!r}")
+    con = apri_richieste_db()
+    try:
+        cur = con.execute(
+            "UPDATE richieste SET stato = ?, motivo = ? WHERE id = ? AND stato = 'in_attesa'",
+            (nuovo_stato, motivo, numero),
+        )
+        con.commit()
+        if cur.rowcount == 1:
+            return
+        esiste = con.execute("SELECT 1 FROM richieste WHERE id = ?", (numero,)).fetchone()
+    finally:
+        con.close()
+    if esiste is None:
+        raise RichiestaNonTrovata(numero)
+    raise RichiestaGiaGestita(numero)
+
+
 def riepilogo_richiesta(r: Richiesta) -> str:
     """Il testo che vede chi approva: costruito dal codice e dal DB, non dal modello."""
     it = carica_itinerario(r.itinerary_id)

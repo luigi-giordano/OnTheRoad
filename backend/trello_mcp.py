@@ -31,14 +31,25 @@ PORTA = 3030
 REDIRECT_URI = f"http://localhost:{PORTA}/callback"
 
 
+FILE_TOKEN = "trello-token.json"
+FILE_CLIENT = "trello-client.json"
+
+
+def token_trello_presente() -> bool:
+    """True se il login OAuth è già stato fatto (esistono token e registrazione del
+    client). Controlla solo che i file esistano: non li legge."""
+    cartella = CONFIG["mcp_token_dir"]
+    return (cartella / FILE_TOKEN).exists() and (cartella / FILE_CLIENT).exists()
+
+
 class TokenSuFile(TokenStorage):
     """Salva token e registrazione del client in due file JSON in .mcp-token/."""
 
     def __init__(self) -> None:
         self.cartella = CONFIG["mcp_token_dir"]
         self.cartella.mkdir(exist_ok=True)
-        self.file_token = self.cartella / "trello-token.json"
-        self.file_client = self.cartella / "trello-client.json"
+        self.file_token = self.cartella / FILE_TOKEN
+        self.file_client = self.cartella / FILE_CLIENT
 
     async def get_tokens(self) -> OAuthToken | None:
         if self.file_token.exists():
@@ -112,8 +123,16 @@ async def aspetta_codice():
         return ricevuto["code"], ricevuto.get("state")
 
 
-def server_trello(**opzioni) -> MCPServerStreamableHttp:
-    """Il server MCP di Trello, pronto per `async with server_trello() as trello:`."""
+async def _niente_login(*_args, **_kwargs):
+    raise RuntimeError("login Trello necessario: lancia python trello_mcp.py")
+
+
+def server_trello(login: bool = True, **opzioni) -> MCPServerStreamableHttp:
+    """Il server MCP di Trello, pronto per `async with server_trello() as trello:`.
+
+    login=False (l'API): se servisse un nuovo login OAuth (token scaduto o revocato)
+    non apre il browser né la porta del callback: solleva un errore.
+    """
     auth = OAuthClientProvider(
         server_url=URL_TRELLO,
         client_metadata=OAuthClientMetadata(
@@ -124,8 +143,8 @@ def server_trello(**opzioni) -> MCPServerStreamableHttp:
             token_endpoint_auth_method="none",
         ),
         storage=TokenSuFile(),
-        redirect_handler=apri_browser,
-        callback_handler=aspetta_codice,
+        redirect_handler=apri_browser if login else _niente_login,
+        callback_handler=aspetta_codice if login else _niente_login,
     )
     return MCPServerStreamableHttp(
         params={"url": URL_TRELLO, "auth": auth, "timeout": 30},
@@ -209,6 +228,41 @@ async def crea_card_richiesta(
         "pos": "top",
     })
     return f"card creata: {card.get('name', prefisso)} {card.get('url', '')}".strip()
+
+
+def _prima_foglia(e: BaseException) -> BaseException:
+    """La prima eccezione foglia di un ExceptionGroup, anche annidato (i TaskGroup
+    di anyio avvolgono l'errore vero: 'unhandled errors in a TaskGroup')."""
+    while isinstance(e, BaseExceptionGroup) and e.exceptions:
+        e = e.exceptions[0]
+    return e
+
+
+async def card_per_approvazione(
+    numero: int, titolo_itinerario: str, pacchetto: str,
+    prezzo: int, nome: str, email: str, messaggio: str,
+) -> str:
+    """Card di una richiesta appena approvata dall'API. Non solleva mai: la richiesta
+    resta approvata anche se la card non si crea (si recupera con `sincronizza`).
+
+    Mai il login OAuth da qui: senza token salvato non si tenta nemmeno; con token
+    scaduto server_trello(login=False) dà errore invece di aprire il browser.
+    """
+    if not token_trello_presente():
+        return "card non creata: Trello non collegato (login mai fatto sul server)"
+
+    async def _crea() -> str:
+        async with server_trello(login=False) as trello:
+            return await crea_card_richiesta(
+                trello, numero, titolo_itinerario, pacchetto, prezzo, nome, email, messaggio
+            )
+
+    try:
+        return await asyncio.wait_for(_crea(), CONFIG["trello_timeout"])
+    except asyncio.TimeoutError:
+        return f"card non creata: Trello non ha risposto entro {CONFIG['trello_timeout']} s"
+    except Exception as e:
+        return f"card non creata: {_prima_foglia(e)}"
 
 
 async def sincronizza() -> None:

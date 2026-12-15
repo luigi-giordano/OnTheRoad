@@ -77,6 +77,11 @@ def richiedi_password(request: Request) -> None:
     if not attesa:
         # Fail closed: senza password configurata non si entra.
         raise HTTPException(503, "Servizio non configurato.")
+    _controlla_bearer(request, attesa)
+
+
+def _controlla_bearer(request: Request, attesa: str) -> None:
+    """401 (sempre lo stesso messaggio) se l'header non è `Bearer <attesa>`."""
     schema, _, token = request.headers.get("Authorization", "").partition(" ")
     valida = schema.lower() == "bearer" and secrets.compare_digest(
         token.strip().encode(), attesa.encode()
@@ -85,6 +90,18 @@ def richiedi_password(request: Request) -> None:
         raise HTTPException(
             401, "Accesso non autorizzato.", headers={"WWW-Authenticate": "Bearer"}
         )
+
+
+def richiedi_admin(request: Request) -> None:
+    """Come richiedi_password, con PASSWORD_ADMIN (letta a ogni richiesta).
+
+    Fail closed (503) se manca, è vuota o è uguale a PASSWORD_APP: la password
+    della chat non deve mai aprire il backoffice."""
+    attesa = os.environ.get("PASSWORD_ADMIN", "")
+    chat = os.environ.get("PASSWORD_APP", "")
+    if not attesa or secrets.compare_digest(attesa.encode(), chat.encode()):
+        raise HTTPException(503, "Servizio non configurato.")
+    _controlla_bearer(request, attesa)
 
 
 def _ip(request: Request) -> str:
@@ -99,4 +116,9 @@ def _ip(request: Request) -> str:
 limita_richieste = LimitePerIp("rate_limit_richieste", "rate_limit_finestra")
 limita_pacchetti = LimitePerIp(
     "rate_limit_pacchetti", "rate_limit_pacchetti_finestra", cosa="richieste"
+)
+# Backoffice: il limite va PRIMA della password (dipendenze del router), così conta
+# anche i tentativi con password sbagliata e ferma la forza bruta.
+limita_operatore = LimitePerIp(
+    "rate_limit_operatore", "rate_limit_operatore_finestra", cosa="richieste"
 )

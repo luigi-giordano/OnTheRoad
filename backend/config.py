@@ -43,6 +43,11 @@ CONFIG = {
     # rate limit di POST /richieste (pubblico), contatore separato da /ask
     "rate_limit_pacchetti": 5,
     "rate_limit_pacchetti_finestra": 600,  # secondi
+    # backoffice /operatore/*: il limite conta anche le password sbagliate
+    "rate_limit_operatore": 20,
+    "rate_limit_operatore_finestra": 60,  # secondi
+    # card Trello all'approvazione: oltre questo tempo la richiesta resta approvata senza card
+    "trello_timeout": 20,
     # --- sicurezza query_db (M3·L8) ---
     "limite_righe": 50,
 }
