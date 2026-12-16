@@ -186,6 +186,32 @@
     const $submit = document.getElementById("o-submit");
     const CAMPI = { name: "o-name", email: "o-email", itinerary_id: "o-itin", package: "o-pkg", message: "o-msg" };
 
+    const $form = document.getElementById("orderForm");
+    const MSG_CAMPO = {
+      name: "Inserisci nome e cognome (almeno 2 caratteri).",
+      email: "Inserisci un indirizzo email valido.",
+      itinerary_id: "Scegli un itinerario dall'elenco.",
+      package: "Scegli un pacchetto dall'elenco.",
+      message: "Le note non sono valide.",
+    };
+
+    function pulisciErrori() {
+      $form.querySelectorAll(".field-error").forEach((n) => n.remove());
+      $form.querySelectorAll("[aria-invalid]").forEach((n) => n.removeAttribute("aria-invalid"));
+    }
+
+    function erroreCampo(campo, testo) {
+      const input = document.getElementById(CAMPI[campo]);
+      if (!input || input.parentNode.querySelector(".field-error")) return;
+      const p = document.createElement("p");
+      p.className = "field-error";
+      p.id = CAMPI[campo] + "-err";
+      p.textContent = testo;
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", p.id);
+      input.parentNode.appendChild(p);
+    }
+
     function esito(testi, errore) {
       $esito.replaceChildren();
       $esito.className = errore ? "form-esito form-esito-errore" : "form-esito";
@@ -208,6 +234,7 @@
         message: document.getElementById("o-msg").value,
       };
       $submit.disabled = true;
+      pulisciErrori();
       esito(["Invio in corso…"], false);
       try {
         const r = await apiFetch("/richieste", { method: "POST", body: corpo });
@@ -222,14 +249,15 @@
         } else if (r.status === 404) {
           esito(["L'itinerario scelto non esiste."], true);
         } else if (r.status === 422) {
-          const righe = [];
+          // Messaggi nostri, in italiano: quelli del server riportano il valore inserito.
+          const generale = [];
           (Array.isArray(r.data && r.data.detail) ? r.data.detail : []).forEach((d) => {
             const campo = d.loc && d.loc[d.loc.length - 1];
-            const label = CAMPI[campo] ? document.querySelector(`label[for="${CAMPI[campo]}"]`) : null;
-            const msg = String(d.msg || "").replace(/^Value error, /, "");
-            righe.push((label ? label.textContent + ": " : "") + (campo === "name" || campo === "email" ? msg : "valore non valido"));
+            if (MSG_CAMPO[campo]) erroreCampo(campo, MSG_CAMPO[campo]);
+            else generale.push("Controlla i dati inseriti.");
           });
-          esito(righe.length ? righe : ["Controlla i dati inseriti."], true);
+          if (generale.length || !$form.querySelector(".field-error")) esito(["Controlla i dati inseriti."], true);
+          else esito([], false);
         } else {
           esito([messaggioErroreApi(r.status, r.retryAfter, "richieste")], true);
         }

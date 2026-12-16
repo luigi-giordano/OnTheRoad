@@ -858,3 +858,13 @@ details[open] .faq-q::after { transform: rotate(45deg); }
 .chat-form { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
 .chat-form input, .chat-form textarea { font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 8px; resize: none; }
 .chat-form input[hidden] { display: none; }
+
+/* ── Rifiniture mobile (M5) ── */
+/* I campi della griglia non si allargano oltre il form per colpa di opzioni lunghe. */
+.row-2 > .field, .row-3 > .field { min-width: 0; }
+.field input, .field textarea, .field select { width: 100%; max-width: 100%; min-width: 0; }
+.field [aria-invalid="true"] { border-color: var(--danger); }
+/* Il pannello aperto sta sopra il bottone, mai sovrapposto. */
+@media (max-width: 640px) {
+  .chat-panel { bottom: 92px; height: calc(100vh - 130px); height: calc(100dvh - 130px); }
+}

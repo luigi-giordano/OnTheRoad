@@ -18,9 +18,13 @@
     return id;
   }
 
-  /* Il modello può scrivere **grassetto**: lo mostriamo senza asterischi. */
+  /* Il modello può scrivere **grassetto** e citare i documenti del RAG come
+     [pacchetti-002]: nel sito si mostra il testo senza asterischi né riferimenti. */
   function senzaMarkdown(testo) {
-    return String(testo).replace(/\*\*(.+?)\*\*/g, "$1");
+    return String(testo)
+      .replace(/\*\*(.+?)\*\*/g, "$1")
+      .replace(/\s*\[[A-Za-z][\w]*(?:-[\w]+)*-\d+\]/g, "")
+      .replace(/[ \t]+([.,;:!?])/g, "$1");
   }
 
   function el(tag, cls, testo) {
