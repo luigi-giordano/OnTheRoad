@@ -8,8 +8,8 @@ primary_region = "fra"
   dockerfile = "backend/Dockerfile"
 
 [env]
-  # origine del sito (il dominio .it si aggiunge dopo, separato da virgola)
-  ORIGINI_CHAT = "https://ontheroad-luigi-sito.fly.dev"
+  # origini del sito: indirizzo Fly e dominio www.ontheroadmoto.site
+  ORIGINI_CHAT = "https://ontheroad-luigi-sito.fly.dev,https://www.ontheroadmoto.site"
   # senza questa il tracing di openai-agents esporta a OpenAI prompt e risposte
   # (anche nome ed email delle richieste): online resta spento
   OPENAI_AGENTS_DISABLE_TRACING = "1"
