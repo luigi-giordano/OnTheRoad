@@ -8,7 +8,7 @@ Il DB si rigenera da zero ogni volta: la fonte di verità è il JSON.
 import json
 import sqlite3
 
-from config import CONFIG
+from config import CONFIG, prepara_cartelle
 
 SCHEMA = """
 CREATE TABLE itinerari (
@@ -52,6 +52,7 @@ CREATE TABLE consigli    (itinerario_id TEXT NOT NULL, testo TEXT NOT NULL);
 def crea_db() -> None:
     itinerari = json.loads(CONFIG["itinerari_json"].read_text(encoding="utf-8"))
     db = CONFIG["db_path"]
+    prepara_cartelle()
     db.unlink(missing_ok=True)
 
     con = sqlite3.connect(db)

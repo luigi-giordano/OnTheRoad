@@ -1,0 +1,39 @@
+# API di OnTheRoad su Fly.io. Deploy dalla radice del repo:
+#   fly deploy --config fly.api.toml --local-only --ha=false
+# Nessun segreto qui: OPENAI_API_KEY, PASSWORD_APP e PASSWORD_ADMIN sono segreti di Fly.
+app = "ontheroad-luigi-api"
+primary_region = "fra"
+
+[build]
+  dockerfile = "backend/Dockerfile"
+
+[env]
+  # origini del sito: indirizzo Fly e dominio www.ontheroadmoto.site
+  ORIGINI_CHAT = "https://ontheroad-luigi-sito.fly.dev,https://www.ontheroadmoto.site"
+  # senza questa il tracing di openai-agents esporta a OpenAI prompt e risposte
+  # (anche nome ed email delle richieste): online resta spento
+  OPENAI_AGENTS_DISABLE_TRACING = "1"
+
+[mounts]
+  source = "dati"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "30s"
+    timeout = "5s"
+    # al primo avvio con il volume vuoto l'indice si costruisce prima di rispondere
+    grace_period = "30s"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "512mb"

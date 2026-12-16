@@ -7,10 +7,13 @@ La sicurezza sta nel codice, non nelle istruzioni:
 Gli errori tornano come testo, così il modello può correggersi e riprovare.
 """
 
+import logging
 import sqlite3
 
 from config import CONFIG
 from modelli import Itinerario, Richiesta
+
+log_richieste = logging.getLogger("richieste")
 
 
 def esegui_select(sql: str) -> str:
@@ -212,7 +215,12 @@ def scheda_come_testo(id_: str) -> str:
 # tutti gli itinerari; il vecchio price dell'itinerario è stato tolto.
 PREZZI_PACCHETTI = {"Essenziale": 39, "Completo": 89, "Su misura": 249}
 
-SQL_CREA_RICHIESTE = """
+STATI = ("in_attesa", "approvata", "rifiutata")
+_ELENCO_STATI = ", ".join(f"'{s}'" for s in STATI)
+
+# DB nuovi: stato obbligatorio, senza default "approvata": un INSERT che lo
+# dimentica resta 'in_attesa' e non può mai produrre una richiesta approvata.
+SQL_CREA_RICHIESTE = f"""
 CREATE TABLE IF NOT EXISTS richieste (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     creata       TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
@@ -221,30 +229,156 @@ CREATE TABLE IF NOT EXISTS richieste (
     itinerary_id TEXT NOT NULL,
     package      TEXT NOT NULL,
     prezzo_eur   INTEGER NOT NULL,
-    message      TEXT NOT NULL
+    message      TEXT NOT NULL,
+    stato        TEXT NOT NULL DEFAULT 'in_attesa' CHECK (stato IN ({_ELENCO_STATI})),
+    motivo       TEXT
 )
 """
 
+# Migrazione di un richieste.db vecchio: le righe esistenti sono richieste
+# approvate dal terminale, quindi DEFAULT 'approvata' solo qui.
+SQL_MIGRA_STATO = (
+    f"ALTER TABLE richieste ADD COLUMN stato TEXT NOT NULL DEFAULT 'approvata'"
+    f" CHECK (stato IN ({_ELENCO_STATI}))"
+)
+SQL_MIGRA_MOTIVO = "ALTER TABLE richieste ADD COLUMN motivo TEXT"
 
-def salva_richiesta(r: Richiesta) -> int:
+
+def apri_richieste_db() -> sqlite3.Connection:
+    """Apre richieste.db con lo schema aggiornato (crea la tabella o migra un DB
+    vecchio senza stato e motivo, senza perdere righe). Idempotente."""
+    CONFIG["richieste_db"].parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(CONFIG["richieste_db"])
+    try:
+        con.execute(SQL_CREA_RICHIESTE)
+        colonne = {r[1] for r in con.execute("PRAGMA table_info(richieste)")}
+        if "stato" not in colonne:
+            con.execute(SQL_MIGRA_STATO)
+        if "motivo" not in colonne:
+            con.execute(SQL_MIGRA_MOTIVO)
+        con.commit()
+    except Exception:
+        con.close()
+        raise
+    return con
+
+
+def salva_richiesta(r: Richiesta, stato: str = "in_attesa") -> int:
     """Salva una richiesta in richieste.db e restituisce il suo numero.
 
     Unica funzione del progetto che scrive: DB separato da itinerari.db,
     che resta in sola lettura. Il prezzo lo decide il codice, non il modello.
+    Lo stato è esplicito: il terminale salva 'approvata' (dopo il sì
+    dell'operatore), l'online 'in_attesa'. Il default è il più prudente.
     """
-    con = sqlite3.connect(CONFIG["richieste_db"])
+    if stato not in STATI:
+        raise ValueError(f"stato non valido: {stato!r}")
+    con = apri_richieste_db()
     try:
-        con.execute(SQL_CREA_RICHIESTE)
         cur = con.execute(
-            "INSERT INTO richieste (name, email, itinerary_id, package, prezzo_eur, message)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO richieste"
+            " (name, email, itinerary_id, package, prezzo_eur, message, stato)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
             (r.name, r.email, r.itinerary_id, r.package,
-             PREZZI_PACCHETTI[r.package], r.message),
+             PREZZI_PACCHETTI[r.package], r.message, stato),
         )
         con.commit()
         return cur.lastrowid
     finally:
         con.close()
+
+
+class ItinerarioInesistente(ValueError):
+    """L'id dell'itinerario non è nel DB degli itinerari."""
+
+
+def metti_in_coda(r: Richiesta) -> tuple[int, int]:
+    """Strada online: controlla l'itinerario e salva la richiesta 'in_attesa'.
+
+    La usano l'endpoint POST /richieste e il tool invia_richiesta. Restituisce
+    (numero, prezzo); il prezzo lo decide PREZZI_PACCHETTI. Nel log: numero,
+    pacchetto ed esito, mai nome, email o messaggio.
+    """
+    if carica_itinerario(r.itinerary_id) is None:
+        log_richieste.info("richiesta numero=- pacchetto=%s esito=itinerario_inesistente", r.package)
+        raise ItinerarioInesistente(r.itinerary_id)
+    numero = salva_richiesta(r, "in_attesa")
+    log_richieste.info("richiesta numero=%d pacchetto=%s esito=in_attesa", numero, r.package)
+    return numero, PREZZI_PACCHETTI[r.package]
+
+
+class RichiestaNonTrovata(LookupError):
+    """Nessuna richiesta con quel numero."""
+
+
+class RichiestaGiaGestita(ValueError):
+    """La richiesta non è più 'in_attesa': approvata o rifiutata da qualcuno."""
+
+
+_COLONNE_RICHIESTA = (
+    "id AS numero, creata, itinerary_id AS itinerario_id, package AS pacchetto,"
+    " prezzo_eur, name AS nome, email, message AS messaggio, stato, motivo"
+)
+
+
+def _con_titolo(riga: sqlite3.Row) -> dict:
+    d = dict(riga)
+    it = carica_itinerario(d["itinerario_id"])
+    d["itinerario_titolo"] = it.title if it else d["itinerario_id"]
+    return d
+
+
+def elenco_richieste(stato: str) -> list[dict]:
+    """Le richieste in un dato stato, dalla più vecchia, con il titolo dell'itinerario."""
+    if stato not in STATI:
+        raise ValueError(f"stato non valido: {stato!r}")
+    con = apri_richieste_db()
+    con.row_factory = sqlite3.Row
+    try:
+        righe = con.execute(
+            f"SELECT {_COLONNE_RICHIESTA} FROM richieste WHERE stato = ? ORDER BY id", (stato,)
+        ).fetchall()
+    finally:
+        con.close()
+    return [_con_titolo(r) for r in righe]
+
+
+def leggi_richiesta(numero: int) -> dict | None:
+    con = apri_richieste_db()
+    con.row_factory = sqlite3.Row
+    try:
+        riga = con.execute(
+            f"SELECT {_COLONNE_RICHIESTA} FROM richieste WHERE id = ?", (numero,)
+        ).fetchone()
+    finally:
+        con.close()
+    return _con_titolo(riga) if riga else None
+
+
+def cambia_stato(numero: int, nuovo_stato: str, motivo: str | None = None) -> None:
+    """Porta una richiesta da 'in_attesa' ad 'approvata' o 'rifiutata'.
+
+    Atomico: UPDATE ... WHERE id=? AND stato='in_attesa' e controllo delle righe
+    toccate, così due approvazioni insieme non passano entrambe. Unico modo
+    online di uscire da 'in_attesa': lo usano solo gli endpoint dell'operatore.
+    """
+    if nuovo_stato not in ("approvata", "rifiutata"):
+        raise ValueError(f"stato non valido: {nuovo_stato!r}")
+    con = apri_richieste_db()
+    try:
+        cur = con.execute(
+            "UPDATE richieste SET stato = ?, motivo = ? WHERE id = ? AND stato = 'in_attesa'",
+            (nuovo_stato, motivo, numero),
+        )
+        con.commit()
+        if cur.rowcount == 1:
+            return
+        esiste = con.execute("SELECT 1 FROM richieste WHERE id = ?", (numero,)).fetchone()
+    finally:
+        con.close()
+    if esiste is None:
+        raise RichiestaNonTrovata(numero)
+    raise RichiestaGiaGestita(numero)
 
 
 def riepilogo_richiesta(r: Richiesta) -> str:

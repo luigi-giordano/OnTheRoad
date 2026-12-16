@@ -15,12 +15,15 @@ Quanti giri di revisione fare lo decide il codice (agente.py), non il modello.
 """
 
 import json
+import logging
 import re
 
 from agents import Agent, Runner
 from pydantic import BaseModel, Field
 
 from config import CONFIG
+
+traccia = logging.getLogger("traccia")  # stesso logger di agente.py
 
 # I messaggi di revisione che il codice manda all'agente: non sono fonti,
 # altrimenti un numero sbagliato citato nella revisione diventerebbe "trovato".
@@ -120,9 +123,9 @@ async def valuta(domanda: str, risposta: str, fonti: str) -> Critica | None:
     """None se tutti i numeri hanno una fonte (nessuna chiamata al modello)."""
     sospetti = numeri_senza_fonte(risposta, fonti)
     if not sospetti:
-        print("  [critico] numeri tutti nelle fonti")
+        traccia.debug("  [critico] numeri tutti nelle fonti")
         return None
-    print(f"  [critico] numeri senza fonte: {sorted(sospetti, key=float)}")
+    traccia.debug("  [critico] numeri senza fonte: %s", sorted(sospetti, key=float))
     richiesta = (
         f"Domanda: {domanda}\n\nRisposta: {risposta}\n\n"
         f"Numeri senza fonte: {', '.join(sorted(sospetti, key=float))}\n\n"
@@ -130,5 +133,5 @@ async def valuta(domanda: str, risposta: str, fonti: str) -> Critica | None:
     )
     critica: Critica = (await Runner.run(critico, richiesta)).final_output
     if critica.approvata:
-        print("  [critico] approvata (calcoli corretti)")
+        traccia.debug("  [critico] approvata (calcoli corretti)")
     return critica

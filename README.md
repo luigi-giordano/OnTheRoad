@@ -105,7 +105,27 @@ Le decisioni principali, ognuna presa dopo una misura:
 - [x] Richiesta di pacchetto sotto approvazione
 - [x] MCP con Trello: card per ogni richiesta approvata, con idempotenza
 - [x] Generatore e critico sui numeri, misurato su una griglia trappola
-- [ ] API FastAPI collegata al frontend, deploy
+- [ ] API FastAPI: `/health`, `/ask` con sessione e critico, agente online in sola lettura
+- [ ] Sicurezza della chat: password Bearer, rate limit per IP, tetto di spesa sulla chiave
+- [ ] Richieste di pacchetto online: coda in `richieste.db` (in attesa / approvata / rifiutata), modulo Offerte collegato
+- [ ] Endpoint operatore con password separata: approva o rifiuta, card su Trello se collegato
+- [ ] Frontend collegato: chat nel sito, URL dell'API configurabile
+- [ ] Docker: immagini di API e sito, compose con volume per i dati
+- [ ] CI con GitHub Actions: test, immagine e deploy solo con i controlli verdi
+- [ ] Deploy su Fly.io: due app, volume `/data`, segreti
+- [ ] Dominio `.it` con HTTPS
+
+Facoltativi:
+
+- [ ] Pagina operatore nel sito
+- [ ] Trello anche online
+- [ ] Risposta in streaming
+- [ ] Eval della griglia in CI
+- [ ] Login con account (JWT) al posto della password unica
+
+## Limiti noti
+
+- Le versioni delle dipendenze non sono fissate (solo `openai-agents` e `chromadb`): due build dello stesso codice in momenti diversi possono installare versioni diverse.
 
 ## Crediti
 

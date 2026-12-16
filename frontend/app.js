@@ -1049,3 +1049,60 @@ function renderFooter() {
     </div>`;
   document.body.appendChild(footer);
 }
+
+/* ─────────────────────────────────────────────────────────
+   API — fetch con timeout e messaggi d'errore (chat e modulo Offerte)
+───────────────────────────────────────────────────────── */
+
+/* Poco sopra API_TIMEOUT del server (90 s): prima risponde il 504 del server. */
+const API_TIMEOUT_MS = 95000;
+
+/* Chiama l'API e restituisce { status, ok, data, retryAfter }.
+   Non lancia per i codici HTTP di errore; lancia solo se il server non risponde
+   (rete o timeout): in quel caso status = 0. */
+async function apiFetch(path, { method = "GET", body, headers = {} } = {}) {
+  const base = (window.ONTHEROAD_CONFIG || {}).API_URL || "";
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), API_TIMEOUT_MS);
+  try {
+    const res = await fetch(base + path, {
+      method,
+      headers: body === undefined ? headers : { "Content-Type": "application/json", ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: ctrl.signal,
+    });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {
+      /* corpo vuoto o non JSON */
+    }
+    const ra = parseInt(res.headers.get("Retry-After"), 10);
+    return {
+      status: res.status,
+      ok: res.ok,
+      data,
+      retryAfter: Number.isFinite(ra) ? ra : null,
+    };
+  } catch (err) {
+    const e = new Error(err && err.name === "AbortError" ? "timeout" : "rete");
+    e.status = 0;
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* Messaggio in italiano per gli errori comuni a chat e modulo.
+   `cosa` completa il 429: "domande" o "richieste". */
+function messaggioErroreApi(status, retryAfter, cosa) {
+  if (status === 429) {
+    return retryAfter
+      ? `Troppe ${cosa}. Riprova tra ${retryAfter} secondi.`
+      : `Troppe ${cosa}. Riprova tra poco.`;
+  }
+  if (status === 503) return "Il servizio non è disponibile al momento. Riprova tra poco.";
+  if (status === 504) return "La risposta ha richiesto troppo tempo. Riprova.";
+  if (status >= 500) return "Errore interno del servizio. Riprova più tardi.";
+  return "Server non raggiungibile. Controlla la connessione e riprova.";
+}
