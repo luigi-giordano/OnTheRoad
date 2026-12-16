@@ -123,6 +123,10 @@ Facoltativi:
 - [ ] Eval della griglia in CI
 - [ ] Login con account (JWT) al posto della password unica
 
+## Limiti noti
+
+- Le versioni delle dipendenze non sono fissate (solo `openai-agents` e `chromadb`): due build dello stesso codice in momenti diversi possono installare versioni diverse.
+
 ## Crediti
 
 - **aikit** (`backend/aikit/`): toolkit didattico del Master AI Engineering di Boolean, copiato dalla lezione M3·L12. Lo uso per il caricamento e la pulizia dei documenti, il chunking, gli embedding e il vector store. Le parti scritte per questo progetto sono `config.py`, `crea_db.py`, `modelli.py`, `strumenti.py`, `documenti.py`, `agente.py` e i test.

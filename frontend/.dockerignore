@@ -1,0 +1,4 @@
+Dockerfile
+.dockerignore
+# generato alla build dall'argomento API_URL
+config.js

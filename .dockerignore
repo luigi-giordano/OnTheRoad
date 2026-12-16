@@ -1,0 +1,21 @@
+# Contesto di build dell'API (radice del repo). I pattern con ** valgono anche nelle sottocartelle.
+# segreti e stato locale: mai nell'immagine
+.env
+.env.*
+.mcp-token
+**/*.db
+**/*.db-*
+**/chroma
+# ambiente e cache
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.git
+.vscode
+# non serve all'API
+frontend
+docs
+backend/tests
+README.md
+AGENTS.md
