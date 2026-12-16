@@ -132,3 +132,43 @@ def test_preflight_cors_accetta_authorization(client):
     })
     assert r.status_code == 200
     assert "authorization" in r.headers["access-control-allow-headers"].lower()
+
+
+# --- CORS del sito (M5·5): preflight, origini e header esposti ---
+
+ORIGINE = "http://127.0.0.1:5500"
+
+
+def test_default_ammette_live_server_su_entrambi_gli_host():
+    assert {"http://127.0.0.1:5500", "http://localhost:5500"} <= set(CONFIG["origini_chat"])
+
+
+@pytest.mark.parametrize("origine", ["http://127.0.0.1:5500", "http://localhost:5500"])
+def test_preflight_richieste(client, origine):
+    r = client.options("/richieste", headers={
+        "Origin": origine,
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "content-type",
+    })
+    assert r.status_code == 200
+    assert r.headers["access-control-allow-origin"] == origine
+
+
+def test_429_espone_retry_after_al_browser(client, modello, monkeypatch):
+    modello.extend([_risposta()])
+    monkeypatch.setitem(CONFIG, "rate_limit_richieste", 1)
+    sicurezza.azzera_limiti()
+    headers = {**HEADER_OK, "Origin": ORIGINE}
+    assert client.post("/ask", json=CORPO, headers=headers).status_code == 200
+    r = client.post("/ask", json=CORPO, headers=headers)
+    assert r.status_code == 429
+    assert r.headers["access-control-allow-origin"] == ORIGINE
+    assert "retry-after" in r.headers["access-control-expose-headers"].lower()
+
+
+def test_origine_non_ammessa_senza_header_cors(client):
+    r = client.options("/richieste", headers={
+        "Origin": "http://evil.example",
+        "Access-Control-Request-Method": "POST",
+    })
+    assert "access-control-allow-origin" not in r.headers

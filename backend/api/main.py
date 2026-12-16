@@ -16,6 +16,8 @@ app.add_middleware(
     allow_origins=CONFIG["origini_chat"],
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "Authorization"],
+    # Senza questo il JS del sito non può leggere i secondi di attesa del 429.
+    expose_headers=["Retry-After"],
 )
 app.include_router(salute.router)
 app.include_router(domande.router)

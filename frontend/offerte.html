@@ -150,9 +150,9 @@
           <div class="field">
             <label for="o-pkg">Pacchetto</label>
             <select id="o-pkg">
-              <option>Essenziale — €39</option>
-              <option selected>Completo — €89</option>
-              <option>Su misura — €249</option>
+              <option value="Essenziale">Essenziale — €39</option>
+              <option value="Completo" selected>Completo — €89</option>
+              <option value="Su misura">Su misura — €249</option>
             </select>
           </div>
         </div>
@@ -160,13 +160,16 @@
           <label for="o-msg">Note</label>
           <textarea id="o-msg" rows="4" placeholder="Dimmi le tue date approssimative o le esigenze speciali"></textarea>
         </div>
-        <button class="btn btn-accent btn-block btn-lg" type="submit">Invia richiesta</button>
-        <p class="field-hint center">Demo: la richiesta viene salvata localmente. In produzione partirebbe un'email a te.</p>
+        <button class="btn btn-accent btn-block btn-lg" type="submit" id="o-submit">Invia richiesta</button>
+        <div id="o-esito" role="status" aria-live="polite"></div>
+        <p class="field-hint center">La richiesta resta in attesa finché non la approvo io; poi ti scrivo con il link di pagamento.</p>
       </form>
     </div>
   </section>
 
+  <script src="config.js"></script>
   <script src="app.js"></script>
+  <script src="chat.js"></script>
   <script>
     renderNav("offerte");
     renderFooter();
@@ -179,10 +182,64 @@
       $itin.appendChild(o);
     });
 
-    document.getElementById("orderForm").addEventListener("submit", (e) => {
+    const $esito = document.getElementById("o-esito");
+    const $submit = document.getElementById("o-submit");
+    const CAMPI = { name: "o-name", email: "o-email", itinerary_id: "o-itin", package: "o-pkg", message: "o-msg" };
+
+    function esito(testi, errore) {
+      $esito.replaceChildren();
+      $esito.className = errore ? "form-esito form-esito-errore" : "form-esito";
+      testi.forEach((t) => {
+        const p = document.createElement("p");
+        p.textContent = t;
+        $esito.appendChild(p);
+      });
+    }
+
+    document.getElementById("orderForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      toast("Richiesta inviata! Ti risponderò entro 24h.");
-      e.target.reset();
+      if ($submit.disabled) return;
+      const form = e.target;
+      const corpo = {
+        name: document.getElementById("o-name").value,
+        email: document.getElementById("o-email").value,
+        itinerary_id: document.getElementById("o-itin").value,
+        package: document.getElementById("o-pkg").value,
+        message: document.getElementById("o-msg").value,
+      };
+      $submit.disabled = true;
+      esito(["Invio in corso…"], false);
+      try {
+        const r = await apiFetch("/richieste", { method: "POST", body: corpo });
+        if (r.status === 201) {
+          const d = r.data;
+          esito([
+            `Richiesta n. ${d.numero} ricevuta.`,
+            `Pacchetto ${d.pacchetto}: €${d.prezzo_eur}.`,
+            "Stato: in attesa di approvazione.",
+          ], false);
+          form.reset();
+        } else if (r.status === 404) {
+          esito(["L'itinerario scelto non esiste."], true);
+        } else if (r.status === 422) {
+          const righe = [];
+          (Array.isArray(r.data && r.data.detail) ? r.data.detail : []).forEach((d) => {
+            const campo = d.loc && d.loc[d.loc.length - 1];
+            const label = CAMPI[campo] ? document.querySelector(`label[for="${CAMPI[campo]}"]`) : null;
+            const msg = String(d.msg || "").replace(/^Value error, /, "");
+            righe.push((label ? label.textContent + ": " : "") + (campo === "name" || campo === "email" ? msg : "valore non valido"));
+          });
+          esito(righe.length ? righe : ["Controlla i dati inseriti."], true);
+        } else {
+          esito([messaggioErroreApi(r.status, r.retryAfter, "richieste")], true);
+        }
+      } catch (err) {
+        esito([err.message === "timeout"
+          ? "La risposta ha richiesto troppo tempo. Riprova."
+          : messaggioErroreApi(0, null, "richieste")], true);
+      } finally {
+        $submit.disabled = false;
+      }
     });
   </script>
 </body>

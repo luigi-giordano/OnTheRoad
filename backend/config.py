@@ -32,7 +32,7 @@ CONFIG = {
     # --- API (M5): configurazione dall'ambiente, default locali ---
     "origini_chat": [
         o.strip()
-        for o in os.environ.get("ORIGINI_CHAT", "http://127.0.0.1:5500").split(",")
+        for o in os.environ.get("ORIGINI_CHAT", "http://127.0.0.1:5500,http://localhost:5500").split(",")
         if o.strip()
     ],
     # secondi: con il critico una risposta può fare fino a 2 revisioni
