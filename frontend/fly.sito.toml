@@ -1,0 +1,30 @@
+# Sito di OnTheRoad su Fly.io. Deploy dalla cartella frontend/:
+#   fly deploy --config fly.sito.toml --local-only --ha=false
+app = "ontheroad-luigi-sito"
+primary_region = "fra"
+
+[build]
+  dockerfile = "Dockerfile"
+
+  [build.args]
+    # scritto in config.js alla build (coerente con deploy.yml)
+    API_URL = "https://ontheroad-luigi-api.fly.dev"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "256mb"
