@@ -1,0 +1,55 @@
+name: Deploy
+
+# Su main: test e immagini devono essere verdi, poi deploy su Fly.io (API, sito) e /health.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  # i nomi delle app, in un solo punto
+  APP_API: ontheroad-luigi-api
+  APP_SITO: ontheroad-luigi-sito
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  immagine:
+    uses: ./.github/workflows/immagine.yml
+
+  deploy:
+    needs: [test, immagine]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # un solo deploy alla volta; quello in corso non viene mai annullato
+    concurrency:
+      group: deploy-fly
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      # contesto di build = radice (il Dockerfile dell'API legge requirements.txt)
+      - name: Deploy dell'API
+        run: flyctl deploy --remote-only --config fly.api.toml --app "$APP_API"
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+
+      # contesto di build = frontend/ (la cartella corrente)
+      - name: Deploy del sito
+        working-directory: frontend
+        run: >
+          flyctl deploy --remote-only --config fly.sito.toml --app "$APP_SITO"
+          --build-arg "API_URL=https://${APP_API}.fly.dev"
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+
+      - name: Controllo di /health
+        run: >
+          curl --fail --silent --show-error --retry 10 --retry-delay 6
+          --retry-connrefused --retry-all-errors "https://${APP_API}.fly.dev/health"
