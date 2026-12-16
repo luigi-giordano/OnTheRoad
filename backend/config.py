@@ -7,7 +7,10 @@ BASE = Path(__file__).parent
 CONFIG = {
     # --- dati ---
     "itinerari_json": BASE / "dati" / "itinerari.json",
-    "db_path": BASE / "dati" / "itinerari.db",
+    # itinerari.db sta nell'immagine (si crea con crea_db.py alla build); ITINERARI_DB per spostarlo
+    "db_path": Path(os.environ.get("ITINERARI_DB", BASE / "dati" / "itinerari.db")),
+    # indice Chroma: online sta sul volume (CHROMA_DIR); il default è il percorso di sempre
+    "chroma_dir": Path(os.environ.get("CHROMA_DIR", BASE.parent / "chroma")),
     "corpus_dir": BASE / "corpus",
     # --- retrieval (da collegare in documenti.py) ---
     "collection": "ontheroad",
@@ -51,3 +54,14 @@ CONFIG = {
     # --- sicurezza query_db (M3·L8) ---
     "limite_righe": 50,
 }
+
+
+def prepara_cartelle() -> None:
+    """Crea le cartelle dei dati se mancano (es. su un volume nuovo montato in /data)."""
+    for cartella in (
+        CONFIG["sessioni_db"].parent,
+        CONFIG["richieste_db"].parent,
+        CONFIG["db_path"].parent,
+        CONFIG["chroma_dir"],
+    ):
+        cartella.mkdir(parents=True, exist_ok=True)

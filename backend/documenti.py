@@ -32,6 +32,15 @@ from aikit.loaders import load  # noqa: E402
 FORMATI = {".md", ".txt", ".pdf", ".html", ".docx"}
 
 
+def _vectorstore():
+    """aikit.vectorstore col percorso dell'indice preso da CONFIG (aikit non si tocca:
+    CHROMA_DIR è una variabile di modulo, letta a ogni chiamata)."""
+    from aikit import vectorstore
+
+    vectorstore.CHROMA_DIR = CONFIG["chroma_dir"]
+    return vectorstore
+
+
 def dividi_in_sezioni(testo: str) -> list[tuple[str, str]]:
     """Divide un testo Markdown sui titoli '#', '##', '###'.
 
@@ -94,9 +103,9 @@ def prepara_corpus() -> list[dict]:
 
 def indicizza() -> None:
     """Ricostruisce da zero la collection (crea_collection cancella e ricrea)."""
-    from aikit import vectorstore
     from aikit.embeddings import embed
 
+    vectorstore = _vectorstore()
     chunk = prepara_corpus()
     collection = vectorstore.crea_collection(CONFIG["collection"])
     vectorstore.indicizza(
@@ -111,10 +120,24 @@ def indicizza() -> None:
     )
 
 
+def assicura_indice() -> tuple[bool, int, int]:
+    """Costruisce l'indice solo se la collection è vuota o la cartella manca.
+
+    Restituisce (costruito, n_chunk, n_documenti). Con l'indice già presente non
+    chiama gli embeddings."""
+    CONFIG["chroma_dir"].mkdir(parents=True, exist_ok=True)
+    collection = _vectorstore().apri_collection(CONFIG["collection"])
+    if collection.count() > 0:
+        return False, collection.count(), 0
+    indicizza()
+    n_chunk = _vectorstore().apri_collection(CONFIG["collection"]).count()
+    n_doc = sum(1 for p in CONFIG["corpus_dir"].iterdir() if p.suffix.lower() in FORMATI)
+    return True, n_chunk, n_doc
+
+
 def cerca(domanda: str, k: int = CONFIG["k"]) -> str:
     """I k chunk più simili alla domanda, formattati per l'agente con [id] e score."""
-    from aikit import vectorstore
-
+    vectorstore = _vectorstore()
     collection = vectorstore.apri_collection(CONFIG["collection"])
     if collection.count() == 0:
         indicizza()

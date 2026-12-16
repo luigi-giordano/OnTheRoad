@@ -22,6 +22,8 @@ Uso:  python agente.py            (chat con sessione persistente)
 
 import asyncio
 import json
+import logging
+import sys
 from contextlib import AsyncExitStack
 
 from agents import Agent, Runner, SQLiteSession, function_tool
@@ -46,6 +48,22 @@ from strumenti import (
 from trello_mcp import crea_card_richiesta, server_trello
 
 load_dotenv()
+
+# Tracce dei tool e del critico: debug. Nel terminale le mostra
+# attiva_traccia_terminale() (stesso testo di prima); online restano spente.
+traccia = logging.getLogger("traccia")
+
+
+def attiva_traccia_terminale() -> None:
+    """Mostra le tracce su stdout. Idempotente: due chiamate, un solo handler."""
+    if any(getattr(h, "_otr_terminale", False) for h in traccia.handlers):
+        return
+    h = logging.StreamHandler(sys.stdout)
+    h.setFormatter(logging.Formatter("%(message)s"))
+    h._otr_terminale = True
+    traccia.addHandler(h)
+    traccia.setLevel(logging.DEBUG)
+    traccia.propagate = False
 
 _BASE = """Sei l'assistente di viaggio di OnTheRoad, piattaforma di itinerari in moto.
 Rispondi in italiano, in modo pratico e conciso.
@@ -134,7 +152,7 @@ def query_db(sql: str) -> str:
     Args:
         sql: una sola query SELECT.
     """
-    print(f"  [sql] {sql}")
+    traccia.debug("  [sql] %s", sql)
     return esegui_select(sql)
 
 
@@ -148,7 +166,7 @@ def scheda_itinerario(id_itinerario: str) -> str:
     Args:
         id_itinerario: l'id dell'itinerario, es. "corsica" o "albania-loop".
     """
-    print(f"  [scheda] {id_itinerario}")
+    traccia.debug("  [scheda] %s", id_itinerario)
     return scheda_come_testo(id_itinerario)
 
 
@@ -162,7 +180,7 @@ def cerca_testo(termine: str) -> str:
     Args:
         termine: solo la parola o il codice da cercare, es. "A1" o "traghett".
     """
-    print(f"  [testo] {termine}")
+    traccia.debug("  [testo] %s", termine)
     return cerca_nei_testi(termine)
 
 
@@ -202,7 +220,7 @@ async def registra_richiesta(richiesta: Richiesta) -> str:
         )
     numero = salva_richiesta(richiesta, "approvata")  # dopo il sì dell'operatore
     prezzo = PREZZI_PACCHETTI[richiesta.package]
-    print(f"  [richiesta] n. {numero} salvata")
+    traccia.debug("  [richiesta] n. %s salvata", numero)
 
     # Card su Trello: la crea il codice (M4·L8-L9), una volta sola per numero.
     # Un errore di Trello non annulla la richiesta: è già salvata in richieste.db.
@@ -217,7 +235,7 @@ async def registra_richiesta(richiesta: Richiesta) -> str:
             )
         except Exception as e:
             esito_card = f"card non creata: {e}"
-    print(f"  [trello] {esito_card}")
+    traccia.debug("  [trello] %s", esito_card)
 
     return (
         f"Richiesta n. {numero} approvata dall'operatore e salvata: "
@@ -346,14 +364,14 @@ async def con_critico(
         if critica is None or critica.approvata:
             return risposta
         if giro == CONFIG["critico_giri"]:
-            print(f"  [critico] ancora non approvata dopo {giro} revisioni: {critica.cosa_cambiare}")
+            traccia.debug("  [critico] ancora non approvata dopo %s revisioni: %s", giro, critica.cosa_cambiare)
             # Meglio dirlo che mostrare come certo un numero non verificato.
             risposta.testo += (
                 "\n\n⚠ Alcuni numeri di questa risposta non sono stati verificati: "
                 "controllali nella scheda dell'itinerario o chiedimeli di nuovo."
             )
             return risposta
-        print(f"  [revisione {giro + 1}] {critica.cosa_cambiare}")
+        traccia.debug("  [revisione %s] %s", giro + 1, critica.cosa_cambiare)
         risultato = await Runner.run(
             agente_usato, f"{MARCATORE} {critica.cosa_cambiare}",
             session=sessione, max_turns=CONFIG["max_turns"],
@@ -370,6 +388,7 @@ async def main() -> None:
     """Chat async (come l'assistente di M4·L4): la connessione MCP a Trello vive
     nello stesso event loop per tutta la chat, invece di riaprirsi a ogni domanda."""
     global TRELLO
+    attiva_traccia_terminale()
     sessione = SQLiteSession("chat", str(CONFIG["sessioni_db"]))
     print(f"  [critico] {'acceso' if CONFIG['critico'] else 'spento'}")
     async with AsyncExitStack() as pila:
