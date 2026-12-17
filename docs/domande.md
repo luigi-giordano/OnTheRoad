@@ -187,6 +187,11 @@ Osservazioni:
   degli itinerari. La griglia resta com'è (attesi: carta verde, vignetta): da correggere
   nell'agente, poi rimisurare.
 
+- 17/12 sera, Eval #3 su main (merge fcf4aad): 23/23, la domanda 4 passa (cita carta verde
+  e vignetta). Quindi non è un difetto fisso ma una domanda instabile: passa o fallisce a
+  seconda dei tool che l'agente sceglie. La griglia resta com'è; da rendere stabile
+  nell'agente (roadmap del README), poi rimisurare 3 volte.
+
 ### Griglia estesa 9-16
 
 | Data  | Versione                                              | 9   | 10  | 11  | 12  | 13  | 14  | 15  | 16  | Totale                                                                                                                                                |
