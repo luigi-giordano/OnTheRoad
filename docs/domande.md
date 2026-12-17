@@ -145,20 +145,21 @@ Aperti:
 
 ### Griglia 1-8
 
-| Data  | Versione                                                | 1   | 2   | 3   | 4   | 5   | 6   | 7   | 8   | Totale                                                                                                |
-| ----- | ------------------------------------------------------- | --- | --- | --- | --- | --- | --- | --- | --- | ----------------------------------------------------------------------------------------------------- |
-| 10/11 | solo query_db                                           | ✅   | ✅   | ✅   | ✅   | ⏸️   | ⏸️   | 🟡   | ✅   | 5/8 + 1 parziale                                                                                      |
-| 10/11 | + RAG (22 chunk)                                        | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 🟡   | ✅   | 7/8 + 1 parziale                                                                                      |
-| 10/11 | + docstring cerca_documenti (moto, cilindrata)          | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 🟡   | ✅   | 7/8 + 1 parziale — nessun effetto                                                                     |
-| 10/11 | + ISTRUZIONI: domande di consiglio su entrambe le fonti | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 8/8                                                                                                   |
-| 12/11 | dati corretti: km e giorni dalle tappe                  | ✅   | —   | ✅   | —   | —   | —   | —   | —   | solo 1 e 3 verificate                                                                                 |
-| 12/11 | + docstring query_db: campi di testo con LIKE           | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 8/8                                                                                                   |
-| 12/11 | + tool cerca_testo (UNION ALL nel codice)               | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 8/8                                                                                                   |
-| 16/11 | + output_type RispostaAgente (testo + id)               | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 8/8 — id corretti 8/8, domanda 8 nessuna ripetizione, nessuno scartato                                |
-| 16/11 | + output_type RispostaAgente (testo + id)               | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 8/8 — id corretti 8/8, nessuno scartato                                                               |
-| 16/11 | + tool scheda_itinerario (da carica_itinerario)         | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 8/8 — id corretti 8/8; scheda usata solo sulla 4 (2 itinerari precisi), confronti sempre con query_db |
-| 19/11 | + critico dei numeri (acceso)                           | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 8/8 — critico: numeri tutti nelle fonti 8/8, livello 2 mai chiamato                                   |
-| 19/11 | dati coerenti (prezzo itinerari tolto, Dolomiti 8 gg)   | —   | —   | ✅   | —   | —   | —   | —   | —   | 3 rimisurata: solo Corsica (Dolomiti ora 8 giorni)                                                    |
+| Data  | Versione                                                          | 1   | 2   | 3   | 4   | 5   | 6   | 7   | 8   | Totale                                                                                                |
+| ----- | ----------------------------------------------------------------- | --- | --- | --- | --- | --- | --- | --- | --- | ----------------------------------------------------------------------------------------------------- |
+| 10/11 | solo query_db                                                     | ✅   | ✅   | ✅   | ✅   | ⏸️   | ⏸️   | 🟡   | ✅   | 5/8 + 1 parziale                                                                                      |
+| 10/11 | + RAG (22 chunk)                                                  | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 🟡   | ✅   | 7/8 + 1 parziale                                                                                      |
+| 10/11 | + docstring cerca_documenti (moto, cilindrata)                    | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 🟡   | ✅   | 7/8 + 1 parziale — nessun effetto                                                                     |
+| 10/11 | + ISTRUZIONI: domande di consiglio su entrambe le fonti           | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 8/8                                                                                                   |
+| 12/11 | dati corretti: km e giorni dalle tappe                            | ✅   | —   | ✅   | —   | —   | —   | —   | —   | solo 1 e 3 verificate                                                                                 |
+| 12/11 | + docstring query_db: campi di testo con LIKE                     | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 8/8                                                                                                   |
+| 12/11 | + tool cerca_testo (UNION ALL nel codice)                         | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 8/8                                                                                                   |
+| 16/11 | + output_type RispostaAgente (testo + id)                         | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 8/8 — id corretti 8/8, domanda 8 nessuna ripetizione, nessuno scartato                                |
+| 16/11 | + output_type RispostaAgente (testo + id)                         | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 8/8 — id corretti 8/8, nessuno scartato                                                               |
+| 16/11 | + tool scheda_itinerario (da carica_itinerario)                   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 8/8 — id corretti 8/8; scheda usata solo sulla 4 (2 itinerari precisi), confronti sempre con query_db |
+| 19/11 | + critico dei numeri (acceso)                                     | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 8/8 — critico: numeri tutti nelle fonti 8/8, livello 2 mai chiamato                                   |
+| 19/11 | dati coerenti (prezzo itinerari tolto, Dolomiti 8 gg)             | —   | —   | ✅   | —   | —   | —   | —   | —   | 3 rimisurata: solo Corsica (Dolomiti ora 8 giorni)                                                    |
+| 17/12 | + docstring cerca_documenti e scheda_itinerario (cosa contengono) | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | ✅   | 8/8 — 4: 5/5 in locale con scheda_itinerario (prima 0/3 in locale, 1/5 in CI); griglia completa 23/23 |  |
 
 Osservazioni:
 
@@ -191,6 +192,11 @@ Osservazioni:
   e vignetta). Quindi non è un difetto fisso ma una domanda instabile: passa o fallisce a
   seconda dei tool che l'agente sceglie. La griglia resta com'è; da rendere stabile
   nell'agente (roadmap del README), poi rimisurare 3 volte.
+- 17/12 sera, domanda 4 corretta: la docstring di cerca_documenti prometteva "guide su
+  documenti" che il corpus non ha, e "Balcani" (una zona, non un id) non faceva scattare
+  scheda_itinerario. Le due docstring ora dicono cosa contiene ciascun tool. Misura:
+  5/5 in locale (sempre query_db + scheda_itinerario), griglia completa 23/23, domande
+  RAG (5, 6, 7, 8, 24-27) invariate.
 
 ### Griglia estesa 9-16
 
