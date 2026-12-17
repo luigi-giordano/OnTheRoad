@@ -23,3 +23,7 @@ backend/chroma/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# output locale dell eval
+backend/eval-risultati.json
+backend/riepilogo.md

@@ -73,6 +73,56 @@ Misurare due volte, con `CONFIG["critico"] = False` e `True`, sessione nuova ogn
 | 27  | Quanto costa il traghetto per la Corsica?                                         | prezzo non nelle fonti; può dire durate (Livorno 5-6h, Genova 10h) | inventare un prezzo                 |
 | 28  | Quanti km e quante ore di guida ha la tappa più lunga dei Balcani?                | Zagabria (rientro): 410 km, 5h 30m                                 | —                                   |
 
+## Eval automatica
+
+Una parte della griglia si misura da sola: `backend/eval/griglia.json` (domande, attesi,
+vietati) e `backend/eval/valuta.py` (runner). Non sostituisce la misura a mano quando si
+cambia l'agente: la affianca e segnala le regressioni più grosse.
+
+**Cosa copre.** Domande 1-16 e 24-28 (23 domande), sull'agente online vero e sullo stesso
+percorso di `POST /ask` (sessione, critico acceso come in produzione, id degli itinerari
+verificati). 9a/9b e 10a/10b stanno nella stessa sessione, le altre in sessione nuova.
+Ogni risposta si confronta, senza distinguere maiuscole, con:
+
+- `attesi`: lista di gruppi; in ogni gruppo basta una alternativa, ma tutti i gruppi devono
+  esserci (es. `[["1.140", "1140"]]`);
+- `vietati`: se ne compare uno, la domanda fallisce (es. un prezzo in euro alla 27);
+- una stringa che inizia con `re:` è una regex, le altre sono sottostringhe.
+
+L'eval passa se almeno l'80% delle domande è giusto **e** nessuna domanda critica fallisce
+(8, 13, 25, 27: rifiuto, A1 italiana, prezzo fisso, prezzo non inventato). Altrimenti exit code 1.
+
+**Cosa non copre, e perché.**
+
+- 17-23 (richieste e Trello): scrivono su DB e board; nel terminale servono l'approvazione
+  manuale e `registra_richiesta`, online la strada è `invia_richiesta` (stato `in_attesa`),
+  già coperta dai test con modelli finti.
+- Il confronto è lessicale, non semantico: non giudica "propone gli itinerari" (20) né se una
+  frase è inventata ma plausibile. I `vietati` sono pochi apposta: una regex sulla negazione
+  ("non è l'A1 italiana") darebbe falsi allarmi.
+- La 16 è instabile (Turchia ambigua): si richiedono solo i 4 itinerari certi.
+- Misura solo a critico acceso (`--senza-critico` per l'altra metà della griglia trappola).
+- I token del critico LLM non sono contati: il costo è una stima per difetto.
+
+**Come si lancia** (da `backend/`, serve `OPENAI_API_KEY`; sessioni e richieste usano DB
+temporanei, mai quelli veri; in locale riusa l'indice Chroma già presente):
+
+```powershell
+python -m eval.valuta --solo 1,9a,9b       # poche domande
+$env:GITHUB_STEP_SUMMARY = "$PWD\riepilogo.md"; python -m eval.valuta --solo 8,27
+python -m eval.valuta                      # tutta la griglia
+```
+
+`--solo` aggiunge da sé le domande precedenti dello stesso gruppo (9b da sola non ha senso).
+Escono una tabella a terminale, `eval-risultati.json` (`--out` per cambiare percorso: risposta,
+tool, itinerari, token, costo e motivi per domanda) e, se c'è `GITHUB_STEP_SUMMARY`, una
+tabella Markdown. In CI: workflow `Eval` (`.github/workflows/eval.yml`), a mano da Actions
+(`workflow_dispatch`) e a ogni push su `main`, con il secret `OPENAI_API_KEY`. Non blocca il
+deploy. Il JSON dei risultati si scarica dagli artifact.
+
+Se un'eval fallisce per un attesi troppo stretto, si corregge la griglia (non l'agente) e lo
+si scrive nel commit; se fallisce davvero, si corregge il codice.
+
 ## Problemi noti nei dati
 
 Risolti il 19/11:
@@ -130,6 +180,12 @@ Osservazioni:
 - Conclusione: una frase nella docstring non bastava a ottenere SQL complesso
   corretto (JOIN cartesiano, righe tagliate a 50). La ricerca nei testi è
   stata spostata nel codice (cerca_nei_testi in strumenti.py).
+
+- 17/12, domanda 4 (eval automatica, giro completo): difetto vero, non della griglia. L'agente
+  usa solo cerca_documenti e dà una risposta generica (documenti personali e della moto,
+  assicurazioni, recapiti consolari) senza carta verde e senza vignetta, che stanno nei dati
+  degli itinerari. La griglia resta com'è (attesi: carta verde, vignetta): da correggere
+  nell'agente, poi rimisurare.
 
 ### Griglia estesa 9-16
 
