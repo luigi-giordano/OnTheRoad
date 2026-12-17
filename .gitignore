@@ -27,6 +27,7 @@ Thumbs.db
 # output locale dell eval
 backend/eval-risultati.json
 backend/riepilogo.md
+/eval-*.json
 
 # corpo delle prove con curl
 body.json
