@@ -40,6 +40,8 @@ CONFIG = {
     ],
     # secondi: con il critico una risposta può fare fino a 2 revisioni
     "api_timeout": float(os.environ.get("API_TIMEOUT", "90")),
+    # /ask/stream: secondi tra un commento keep-alive e l'altro (sotto l'idle timeout del proxy)
+    "sse_keepalive": 15,
     # rate limit di /ask per IP: finestra scorrevole
     "rate_limit_richieste": 10,
     "rate_limit_finestra": 60,  # secondi

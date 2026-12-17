@@ -852,6 +852,7 @@ details[open] .faq-q::after { transform: rotate(45deg); }
 .chat-utente { align-self: flex-end; background: var(--accent); color: #fff; }
 .chat-assistente { align-self: flex-start; background: #fff; border: 1px solid var(--line); }
 .chat-errore { align-self: flex-start; background: #fff; border: 1px solid var(--danger); color: var(--danger); }
+.chat-nota { align-self: flex-start; margin: -4px 0 0; font-size: .75rem; color: var(--ink-muted); }
 .chat-link-box { display: flex; flex-direction: column; gap: 4px; align-self: flex-start; }
 .chat-itin { font-size: .9rem; color: var(--accent); }
 .chat-stato { margin: 0; padding: 0 14px; min-height: 1.2em; font-size: .8rem; color: var(--ink-muted); }
