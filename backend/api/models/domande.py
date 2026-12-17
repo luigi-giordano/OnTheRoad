@@ -15,3 +15,10 @@ class RispostaOut(BaseModel):
     tool: list[str]
     token_input: int
     token_output: int
+
+
+class RispostaFine(RispostaOut):
+    """Evento "fine" di /ask/stream: come RispostaOut, più `corretto`."""
+
+    # True se il critico ha cambiato il testo già mostrato in streaming
+    corretto: bool

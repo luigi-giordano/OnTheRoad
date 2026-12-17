@@ -1,6 +1,7 @@
 /* =========================================================
    OnTheRoad — chat.js
-   Pannello chat flottante, collegato a POST /ask.
+   Pannello chat flottante. Prova POST /ask/stream (testo che si scrive man mano,
+   Server-Sent Events); se lo stream non parte usa POST /ask (risposta intera).
    Il testo del modello entra nella pagina solo con textContent.
    ========================================================= */
 "use strict";
@@ -25,6 +26,41 @@
       .replace(/\*\*(.+?)\*\*/g, "$1")
       .replace(/\s*\[[A-Za-z][\w]*(?:-[\w]+)*-\d+\]/g, "")
       .replace(/[ \t]+([.,;:!?])/g, "$1");
+  }
+
+  /* Per i render a metà risposta: toglie la coda che senzaMarkdown non può ancora capire
+     (una citazione "[pacchetti-0" senza "]", un "**" aperto), così non lampeggia. */
+  function senzaMarkdownParziale(testo) {
+    let t = String(testo).replace(/\s*\[(?:[A-Za-z][\w-]*)?$/, "");
+    if ((t.match(/\*\*/g) || []).length % 2) {
+      const i = t.lastIndexOf("**");
+      t = t.slice(0, i) + t.slice(i + 2);
+    }
+    return senzaMarkdown(t.replace(/\*$/, ""));
+  }
+
+  /* Parser SSE minimo: dal buffer ricevuto fin qui restituisce gli eventi completi
+     ({nome, dati}) e il resto incompleto. Ignora i commenti (": keep-alive"). */
+  function leggiBlocchi(buffer) {
+    const blocchi = buffer.replace(/\r\n/g, "\n").split("\n\n");
+    const resto = blocchi.pop();
+    const eventi = [];
+    blocchi.forEach((blocco) => {
+      let nome = "message";
+      const dati = [];
+      blocco.split("\n").forEach((riga) => {
+        if (!riga || riga.startsWith(":")) return;
+        if (riga.startsWith("event:")) nome = riga.slice(6).trim();
+        else if (riga.startsWith("data:")) dati.push(riga.slice(5).replace(/^ /, ""));
+      });
+      if (!dati.length) return;
+      try {
+        eventi.push({ nome, dati: JSON.parse(dati.join("\n")) });
+      } catch {
+        /* evento malformato: ignorato */
+      }
+    });
+    return { eventi, resto };
   }
 
   function el(tag, cls, testo) {
@@ -130,6 +166,152 @@
       form.requestSubmit();
     });
 
+    /* Errori HTTP (stream o /ask): stessi messaggi di sempre. */
+    function erroreHttp(status, retryAfter, domanda) {
+      if (status === 401) {
+        sessionStorage.removeItem(KEY_PW);
+        pw.value = "";
+        testo.value = domanda; // non perdere la domanda
+        bolla("errore", "Password non corretta. Inseriscila di nuovo.");
+      } else if (status === 422) {
+        bolla("errore", "Domanda non valida (da 1 a 2000 caratteri).");
+      } else {
+        bolla("errore", messaggioErroreApi(status, retryAfter, "domande"));
+      }
+    }
+
+    /* Ripiego: POST /ask, risposta intera. */
+    async function rispostaIntera(password, domanda) {
+      const r = await apiFetch("/ask", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + password },
+        body: { domanda, sessione: sessioneId() },
+      });
+      if (r.ok) {
+        sessionStorage.setItem(KEY_PW, password); // salvata solo se accettata
+        pw.value = "";
+        bolla("assistente", senzaMarkdown(r.data.testo));
+        linkItinerari(r.data.itinerari);
+      } else {
+        erroreHttp(r.status, r.retryAfter, domanda);
+      }
+    }
+
+    /* POST /ask/stream. Restituisce "ripiego" se lo stream non è partito (rete, 404/405,
+       risposta non SSE): il chiamante passa a /ask. Dopo il primo evento niente ripiego
+       (la domanda è già nella sessione). */
+    async function rispostaInStreaming(password, domanda) {
+      const base = (window.ONTHEROAD_CONFIG || {}).API_URL || "";
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), API_TIMEOUT_MS);
+      try {
+        let res;
+        try {
+          res = await fetch(base + "/ask/stream", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "text/event-stream",
+              Authorization: "Bearer " + password,
+            },
+            body: JSON.stringify({ domanda, sessione: sessioneId() }),
+            signal: ctrl.signal,
+          });
+        } catch (err) {
+          if (err && err.name === "AbortError") throw new Error("timeout");
+          return "ripiego"; // rete: si prova /ask
+        }
+        if (res.status === 404 || res.status === 405) return "ripiego";
+        if (!res.ok) {
+          const ra = parseInt(res.headers.get("Retry-After"), 10);
+          erroreHttp(res.status, Number.isFinite(ra) ? ra : null, domanda);
+          return "gestito";
+        }
+        const tipo = res.headers.get("Content-Type") || "";
+        if (!tipo.startsWith("text/event-stream") || !res.body) {
+          if (res.body) res.body.cancel().catch(() => {});
+          return "ripiego";
+        }
+        sessionStorage.setItem(KEY_PW, password); // l'API ha accettato la password
+        pw.value = "";
+
+        const lettore = res.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "";
+        let fumetto = null;
+        let accumulato = "";
+        let concluso = false;
+        let ricevuto = false; // almeno un evento arrivato: da qui in poi mai il ripiego su /ask
+        let programmato = false;
+
+        function disegna() {
+          if (programmato) return;
+          programmato = true;
+          requestAnimationFrame(() => {
+            programmato = false;
+            if (concluso || !fumetto) return;
+            fumetto.textContent = senzaMarkdownParziale(accumulato);
+            log.scrollTop = log.scrollHeight;
+          });
+        }
+
+        function gestisci(ev) {
+          ricevuto = true;
+          const d = ev.dati || {};
+          if (ev.nome === "stato" && typeof d.messaggio === "string") {
+            stato.textContent = d.messaggio;
+          } else if (ev.nome === "delta" && typeof d.testo === "string") {
+            if (!fumetto) {
+              fumetto = bolla("assistente", "");
+              stato.textContent = "";
+            }
+            accumulato += d.testo;
+            disegna();
+          } else if (ev.nome === "fine") {
+            concluso = true;
+            if (!fumetto) fumetto = bolla("assistente", "");
+            fumetto.textContent = senzaMarkdown(d.testo || "");
+            if (d.corretto) {
+              fumetto.after(el("p", "chat-nota", "Risposta corretta dopo il controllo dei numeri"));
+            }
+            linkItinerari(d.itinerari);
+            log.scrollTop = log.scrollHeight;
+          } else if (ev.nome === "errore") {
+            concluso = true;
+            bolla("errore", typeof d.messaggio === "string" ? d.messaggio : "Errore interno del servizio.");
+          }
+        }
+
+        log.setAttribute("aria-busy", "true"); // niente annunci a ogni pezzo di testo
+        try {
+          while (!concluso) {
+            let lettura;
+            try {
+              lettura = await lettore.read();
+            } catch (err) {
+              // Dopo il primo evento qualsiasi errore (reset, timeout) è una connessione
+              // interrotta: il testo parziale resta, nessun ripiego. Prima, come sempre.
+              if (ricevuto) break;
+              throw err && err.name === "AbortError" ? new Error("timeout") : err;
+            }
+            const { value, done } = lettura;
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const { eventi, resto } = leggiBlocchi(buffer);
+            buffer = resto;
+            eventi.forEach(gestisci);
+          }
+        } finally {
+          log.removeAttribute("aria-busy");
+          lettore.cancel().catch(() => {});
+        }
+        if (!concluso) bolla("errore", "Connessione interrotta. Riprova.");
+        return "gestito";
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const domanda = testo.value.trim();
@@ -149,25 +331,8 @@
       testo.value = "";
       occupato(true);
       try {
-        const r = await apiFetch("/ask", {
-          method: "POST",
-          headers: { Authorization: "Bearer " + password },
-          body: { domanda, sessione: sessioneId() },
-        });
-        if (r.ok) {
-          sessionStorage.setItem(KEY_PW, password); // salvata solo se accettata
-          pw.value = "";
-          bolla("assistente", senzaMarkdown(r.data.testo));
-          linkItinerari(r.data.itinerari);
-        } else if (r.status === 401) {
-          sessionStorage.removeItem(KEY_PW);
-          pw.value = "";
-          testo.value = domanda; // non perdere la domanda
-          bolla("errore", "Password non corretta. Inseriscila di nuovo.");
-        } else if (r.status === 422) {
-          bolla("errore", "Domanda non valida (da 1 a 2000 caratteri).");
-        } else {
-          bolla("errore", messaggioErroreApi(r.status, r.retryAfter, "domande"));
+        if ((await rispostaInStreaming(password, domanda)) === "ripiego") {
+          await rispostaIntera(password, domanda);
         }
       } catch (err) {
         bolla(
