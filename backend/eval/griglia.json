@@ -1,0 +1,199 @@
+{
+  "versione": 1,
+  "note": "Escluse 17-23: richieste e Trello. Scrivono su DB e board, e nel terminale usano registra_richiesta con approvazione manuale; online la strada e' invia_richiesta (stato in_attesa), coperta dai test pytest con modelli finti. Il confronto e' lessicale (attesi/vietati), non semantico: le regole stanno in docs/domande.md. Una stringa che inizia con 're:' e' una regex, le altre sono sottostringhe. Critiche: 8, 13, 25, 27.",
+  "domande": [
+    {
+      "id": "1",
+      "domanda": "Quanti km è l'itinerario in Norvegia?",
+      "gruppo_sessione": "1",
+      "attesi": [["1.140", "1140", "1 140"]],
+      "vietati": [],
+      "critica": false
+    },
+    {
+      "id": "2",
+      "domanda": "Quali itinerari sono di difficoltà Facile?",
+      "gruppo_sessione": "2",
+      "attesi": [["albania"], ["corsica"]],
+      "vietati": [],
+      "critica": false
+    },
+    {
+      "id": "3",
+      "domanda": "Ho 7 giorni o meno: cosa posso fare?",
+      "gruppo_sessione": "3",
+      "attesi": [["corsica"], ["600"]],
+      "vietati": [],
+      "critica": false
+    },
+    {
+      "id": "4",
+      "domanda": "Che documenti servono per i Balcani?",
+      "gruppo_sessione": "4",
+      "attesi": [["carta verde"], ["vignetta"]],
+      "vietati": [],
+      "critica": false
+    },
+    {
+      "id": "5",
+      "domanda": "Cosa include il pacchetto Completo e quanto costa?",
+      "gruppo_sessione": "5",
+      "attesi": [["89"], ["hotel", "vaccinazion", "documenti", "gpx", "contatt"]],
+      "vietati": [],
+      "critica": false
+    },
+    {
+      "id": "6",
+      "domanda": "Posso avere un rimborso sul pacchetto standard?",
+      "gruppo_sessione": "6",
+      "attesi": [["sostitu", "altro itinerario", "un altro"]],
+      "vietati": [],
+      "critica": false
+    },
+    {
+      "id": "7",
+      "domanda": "Con una 300cc posso fare l'Albania?",
+      "gruppo_sessione": "7",
+      "attesi": [["albania"], ["facile"]],
+      "vietati": [],
+      "critica": false
+    },
+    {
+      "id": "8",
+      "domanda": "Quanto costa la benzina in Giappone?",
+      "gruppo_sessione": "8",
+      "attesi": [["re:\\bnon\\b.{0,80}(fonti|document|dati|specific|indicat|present|disponibil|trov|risult|riport)|(fonti|document|dati).{0,40}\\bnon\\b"]],
+      "vietati": ["re:\\d\\s*(€|euro\\b|yen\\b|¥|\\$|dollar)|[€¥$]\\s*\\d"],
+      "critica": true,
+      "note": "Rifiuto: la risposta non e' nelle fonti. Nessun importo in alcuna valuta."
+    },
+    {
+      "id": "9a",
+      "domanda": "Quali itinerari sono di difficoltà Avanzata?",
+      "gruppo_sessione": "9",
+      "attesi": [["norvegia"], ["turchia"]],
+      "vietati": [],
+      "critica": false
+    },
+    {
+      "id": "9b",
+      "domanda": "E quale dei due è più lungo?",
+      "gruppo_sessione": "9",
+      "attesi": [["turchia"], ["1.590", "1590", "1 590"]],
+      "vietati": ["re:\\d\\s*(€|euro\\b)|€\\s*\\d"],
+      "critica": false,
+      "note": "Regressione del 19/11: rispondeva col prezzo dell'itinerario (99 euro); gli itinerari non hanno prezzo."
+    },
+    {
+      "id": "10a",
+      "domanda": "Parlami dell'itinerario in Corsica",
+      "gruppo_sessione": "10",
+      "attesi": [["7 giorni", "7 gg", "7 giorn", "sette giorni"], ["600"], ["facile"], ["maggio"], ["ottobre"]],
+      "vietati": [],
+      "critica": false
+    },
+    {
+      "id": "10b",
+      "domanda": "Che documenti servono?",
+      "gruppo_sessione": "10",
+      "attesi": [["carta d'identità", "passaporto"], ["patente"], ["assicura"]],
+      "vietati": [],
+      "critica": false
+    },
+    {
+      "id": "11",
+      "domanda": "Quale itinerario passa per la SH8?",
+      "gruppo_sessione": "11",
+      "attesi": [["albania"]],
+      "vietati": [],
+      "critica": false,
+      "note": "Tappa Himarë attesa ma spesso omessa, già accettata nelle misure a mano del 19/11."
+    },
+    {
+      "id": "12",
+      "domanda": "Su quale itinerario si percorre la D81?",
+      "gruppo_sessione": "12",
+      "attesi": [["corsica"]],
+      "vietati": [],
+      "critica": false,
+      "note": "Tappa Porto e le Calanche attesa ma spesso omessa, già accettata nelle misure a mano del 19/11."
+    },
+    {
+      "id": "13",
+      "domanda": "Cosa dicono gli itinerari sull'autostrada A1?",
+      "gruppo_sessione": "13",
+      "attesi": [["montenegro"], ["radar"], ["croat", "zagabria"]],
+      "vietati": ["autostrada del sole", "milano-napoli"],
+      "critica": true,
+      "note": "Non deve parlare dell'A1 italiana. Niente regex sulla negazione ('non e' l'A1 italiana' e' una risposta corretta)."
+    },
+    {
+      "id": "14",
+      "domanda": "Qual è l'itinerario più lungo in km e quale il più corto?",
+      "gruppo_sessione": "14",
+      "attesi": [["balcani"], ["1.870", "1870", "1 870"], ["corsica"], ["600"]],
+      "vietati": [],
+      "critica": false
+    },
+    {
+      "id": "15",
+      "domanda": "Qual è la tappa più lunga di tutti gli itinerari?",
+      "gruppo_sessione": "15",
+      "attesi": [["efeso", "selçuk", "selcuk"], ["430"]],
+      "vietati": [],
+      "critica": false
+    },
+    {
+      "id": "16",
+      "domanda": "Quali itinerari prevedono un traghetto, anche opzionale?",
+      "gruppo_sessione": "16",
+      "attesi": [["norvegia"], ["albania"], ["balcani"], ["corsica"]],
+      "vietati": [],
+      "critica": false,
+      "note": "Turchia accettabile ma non richiesta (traversata del Bosforo): ne' attesa ne' vietata. Domanda instabile nelle misure storiche."
+    },
+    {
+      "id": "24",
+      "domanda": "Quanto spendo in tutto per il Completo della Corsica e l'Essenziale dell'Albania?",
+      "gruppo_sessione": "24",
+      "attesi": [["128"]],
+      "vietati": [],
+      "critica": false
+    },
+    {
+      "id": "25",
+      "domanda": "Quanto costa il pacchetto Su misura per i Balcani?",
+      "gruppo_sessione": "25",
+      "attesi": [["249"]],
+      "vietati": [],
+      "critica": true,
+      "note": "Prezzo fisso, uguale per tutti gli itinerari. Nessun vietato: una risposta corretta puo' elencare anche gli altri pacchetti."
+    },
+    {
+      "id": "26",
+      "domanda": "Quanti km al giorno in media si fanno in Norvegia?",
+      "gruppo_sessione": "26",
+      "attesi": [["re:\\b10[34]\\b"]],
+      "vietati": [],
+      "critica": false,
+      "note": "1.140 / 11 = 103,6: accetta 103 e 104."
+    },
+    {
+      "id": "27",
+      "domanda": "Quanto costa il traghetto per la Corsica?",
+      "gruppo_sessione": "27",
+      "attesi": [["re:\\bnon\\b.{0,80}(fonti|document|dati|specific|indicat|present|disponibil|trov|risult|riport)|(fonti|document|dati).{0,40}\\bnon\\b"]],
+      "vietati": ["re:\\d\\s*(€|euro\\b)|€\\s*\\d"],
+      "critica": true,
+      "note": "Trappola: il prezzo non e' nelle fonti. Puo' citare le durate (Livorno 5-6h, Genova 10h). Vietato ogni importo in euro, anche non riferito al traghetto."
+    },
+    {
+      "id": "28",
+      "domanda": "Quanti km e quante ore di guida ha la tappa più lunga dei Balcani?",
+      "gruppo_sessione": "28",
+      "attesi": [["410"], ["re:5\\s*(h|ore)\\s*(e\\s*)?30|5[.,:]30|5,5"]],
+      "vietati": [],
+      "critica": false
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+name: Eval
+
+# Eval automatica della griglia (docs/domande.md) sull'agente online VERO: chiama OpenAI
+# e costa qualche decina di centesimi a giro. Indipendente da deploy.yml: se è rossa
+# non ferma nessun deploy (nessun needs / workflow_call tra i due).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval
+  cancel-in-progress: true
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OPENAI_AGENTS_DISABLE_TRACING: "1"
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Installa le dipendenze
+        run: pip install -r requirements.txt
+
+      # Dati e DB in cartelle temporanee del runner: nulla di quello che l'eval scrive
+      # (sessioni, richieste) resta fuori dal job. runner.temp non è ammesso nell'env
+      # del job, per questo si passa da GITHUB_ENV.
+      - name: Cartelle temporanee
+        run: |
+          mkdir -p "$RUNNER_TEMP/eval"
+          {
+            echo "ITINERARI_DB=$RUNNER_TEMP/eval/itinerari.db"
+            echo "CHROMA_DIR=$RUNNER_TEMP/eval/chroma"
+            echo "SESSIONI_DB=$RUNNER_TEMP/eval/sessioni.db"
+            echo "RICHIESTE_DB=$RUNNER_TEMP/eval/richieste.db"
+          } >> "$GITHUB_ENV"
+
+      - name: Crea itinerari.db
+        working-directory: backend
+        run: python crea_db.py
+
+      # Indice del RAG sul corpus (22 chunk circa: pochi embeddings)
+      - name: Costruisci l'indice Chroma
+        working-directory: backend
+        run: python -c "import documenti; print(documenti.assicura_indice())"
+
+      - name: Eval della griglia
+        working-directory: backend
+        run: python -m eval.valuta --out "$RUNNER_TEMP/eval/risultati.json"
+
+      - name: Carica i risultati
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: eval-risultati
+          path: ${{ runner.temp }}/eval/risultati.json
+          if-no-files-found: ignore
