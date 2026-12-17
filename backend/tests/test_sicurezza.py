@@ -11,7 +11,7 @@ import agente as modulo_agente
 from api import sicurezza
 from api.main import app
 from config import CONFIG
-from conftest import HEADER_OK
+from conftest import HEADER_ADMIN, HEADER_OK
 
 CORPO = {"domanda": "ciao"}
 MSG_401 = "Accesso non autorizzato."
@@ -172,3 +172,32 @@ def test_origine_non_ammessa_senza_header_cors(client):
         "Access-Control-Request-Method": "POST",
     })
     assert "access-control-allow-origin" not in r.headers
+
+
+# --- CORS del backoffice (pagina operatore del sito) ---
+
+@pytest.mark.parametrize("percorso,metodo", [
+    ("/operatore/richieste", "GET"),
+    ("/operatore/richieste/1", "POST"),
+])
+def test_preflight_operatore_accetta_authorization(client, percorso, metodo):
+    r = client.options(percorso, headers={
+        "Origin": ORIGINE,
+        "Access-Control-Request-Method": metodo,
+        "Access-Control-Request-Headers": "authorization,content-type",
+    })
+    assert r.status_code == 200
+    assert r.headers["access-control-allow-origin"] == ORIGINE
+    assert "authorization" in r.headers["access-control-allow-headers"].lower()
+
+
+def test_429_operatore_espone_retry_after_al_browser(client, tmp_path, monkeypatch):
+    monkeypatch.setitem(CONFIG, "richieste_db", tmp_path / "richieste.db")
+    monkeypatch.setitem(CONFIG, "rate_limit_operatore", 1)
+    sicurezza.azzera_limiti()
+    headers = {**HEADER_ADMIN, "Origin": ORIGINE}
+    assert client.get("/operatore/richieste", headers=headers).status_code == 200
+    r = client.get("/operatore/richieste", headers=headers)
+    assert r.status_code == 429
+    assert r.headers["access-control-allow-origin"] == ORIGINE
+    assert "retry-after" in r.headers["access-control-expose-headers"].lower()
