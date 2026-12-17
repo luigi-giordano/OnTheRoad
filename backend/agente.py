@@ -160,8 +160,9 @@ def query_db(sql: str) -> str:
 def scheda_itinerario(id_itinerario: str) -> str:
     """Restituisce tutti i dati di UN itinerario: dati generali, tappe con km,
     ore, notti, mezzi e note, documenti, vaccinazioni e consigli.
-    Da usare per descrivere un itinerario o rispondere su documenti, tappe e
-    consigli di un itinerario preciso. Per confronti tra itinerari usa query_db.
+    Da usare per qualsiasi domanda su un itinerario, un paese o una zona:
+    documenti richiesti, vaccinazioni, tappe, consigli, descrizione. Per
+    confronti tra itinerari usa query_db, anche per trovare l'id.
 
     Args:
         id_itinerario: l'id dell'itinerario, es. "corsica" o "albania-loop".
@@ -186,9 +187,14 @@ def cerca_testo(termine: str) -> str:
 
 @function_tool
 def cerca_documenti(domanda: str) -> str:
-    """Cerca nei testi di OnTheRoad: FAQ, pacchetti e prezzi, rimborsi, pagamenti,
-    contatti, guide su documenti e normative di viaggio, e consigli pratici
-    di chi ha fatto i viaggi (moto adatte e cilindrata, strade, difficoltà).
+    """Cerca nei testi generali di OnTheRoad: FAQ, pacchetti know-how (contenuti e
+    prezzi), rimborsi, pagamenti, contatti e chi siamo, consigli generali
+    (es. moto adatta e cilindrata).
+
+    NON contiene i dati dei singoli itinerari o paesi: documenti richiesti,
+    vaccinazioni, tappe e consigli di un viaggio sono nei dati degli itinerari
+    (scheda_itinerario, query_db). Qui i documenti compaiono solo come voce
+    di ciò che include un pacchetto.
 
     Args:
         domanda: la domanda riscritta in forma autonoma e completa.
