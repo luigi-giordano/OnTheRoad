@@ -243,7 +243,7 @@ Le decisioni principali, ognuna presa dopo una misura o un vincolo:
 8. **Nessuna correzione per far tornare la griglia.** Quando una risposta è ambigua (domanda 16, il Bosforo è un traghetto?) si corregge la risposta attesa, non le istruzioni, per non adattare l'agente alle domande di prova. Per lo stesso motivo la domanda 4, instabile, non è stata allentata nella griglia: va corretto l'agente.
 9. **Trello online no.** Il login OAuth è interattivo (apre il browser) e non ha senso su un server: l'API non lo avvia mai e crea la card solo se il token esiste già, e nell'immagine non c'è. Online decide l'operatore e la richiesta resta approvata senza card; le card si recuperano con `sincronizza`.
 10. **Password unica per la chat.** Un solo segreto condiviso (più quello dell'operatore) basta per un sito dimostrativo e non richiede account né database utenti. Il costo è che non si distinguono le persone: il login con JWT è in roadmap.
-11. **Dominio `.site` con `www`.** Dominio economico e disponibile; l'indirizzo ufficiale è quello con `www`. La radice senza `www` mostra ancora la pagina parcheggiata del registrar (vedi roadmap).
+11. **Dominio `.site` con `www`.** Dominio economico e disponibile; l'indirizzo ufficiale è quello con `www`. La radice senza `www` mostra ancora la pagina parcheggiata del registrar.
 12. **Streaming con il critico alla fine.** Il testo si legge subito, poi il critico controlla i numeri; se corregge, il testo viene **sostituito** e compare la nota "Risposta corretta dopo il controllo dei numeri". L'alternativa, aspettare il critico prima di mostrare qualcosa, toglie il vantaggio dello streaming. Il prezzo: il testo può cambiare sotto gli occhi di chi legge.
 13. **Eval deterministica, non LLM-giudice.** Attesi e vietati sono controlli lessicali: costano quasi nulla, si ripetono uguali e non c'è un secondo modello da fidarsi. Il prezzo è che non vedono le invenzioni sottili (vedi limiti).
 
@@ -283,13 +283,9 @@ Fatto:
 
 Da fare:
 
-- [ ] **B** Trello anche online (token OAuth sul server e card all'approvazione)
-- [ ] **E** login con account (JWT) al posto della password unica
-- [ ] **F** la radice del dominio (senza `www`) che porta al sito
-- [ ] LLM come giudice nell'eval, accanto ai controlli lessicali
-- [ ] rendere stabile la domanda 4 nell'agente e rimisurare
+- [ ] login con account (JWT) al posto della password unica
 - [ ] rate limit condiviso (es. Redis) invece che in memoria
-- [ ] riassunto della sessione per le conversazioni lunghe
+- [ ] rendere stabile la domanda 4 nell'agente e rimisurare
 
 ## Costi e spegnimento
 
