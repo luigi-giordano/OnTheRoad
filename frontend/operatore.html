@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Operatore — OnTheRoad</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .op-barra { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 16px; }
+    .op-barra .field { margin: 0; }
+    .op-lista { display: grid; gap: 16px; }
+    .op-req { padding: 20px; }
+    .op-testa { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 8px; }
+    .op-testa strong { font-family: "Space Grotesk", sans-serif; }
+    .op-dati { margin: 0 0 12px; display: grid; gap: 4px; }
+    .op-dati p { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .op-azioni { display: flex; flex-wrap: wrap; gap: 8px; }
+    .op-rifiuto { margin-top: 12px; display: grid; gap: 8px; }
+    .op-stato-in_attesa { background: var(--bg-muted); color: var(--ink); }
+    .op-stato-rifiutata { background: var(--danger); color: #fff; }
+    .op-login { max-width: 420px; }
+    .op-login[hidden], .op-barra[hidden] { display: none; }
+  </style>
+</head>
+<body>
+
+  <section class="page-header">
+    <div class="container">
+      <span class="eyebrow">Area riservata</span>
+      <h1>Richieste dei clienti</h1>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+
+      <form class="form-stack op-login" id="loginForm" hidden>
+        <div class="field">
+          <label for="pw">Password operatore</label>
+          <input id="pw" type="password" autocomplete="off" required />
+        </div>
+        <button class="btn btn-accent" type="submit" id="loginBtn">Entra</button>
+      </form>
+
+      <div id="pannello" hidden>
+        <div class="op-barra">
+          <div class="field">
+            <label for="filtro">Stato</label>
+            <select id="filtro">
+              <option value="in_attesa" selected>In attesa</option>
+              <option value="approvata">Approvate</option>
+              <option value="rifiutata">Rifiutate</option>
+              <option value="tutte">Tutte</option>
+            </select>
+          </div>
+          <button class="btn btn-outline btn-sm" type="button" id="aggiorna">Aggiorna</button>
+          <button class="btn btn-outline btn-sm" type="button" id="esci">Esci</button>
+        </div>
+        <div class="op-lista" id="lista"></div>
+      </div>
+
+      <div id="esito" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script src="operatore.js"></script>
+</body>
+</html>
