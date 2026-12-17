@@ -205,7 +205,7 @@ Ogni 15 secondi senza eventi arriva un commento keep-alive. Il testo dei `delta`
 - Ogni risposta si confronta con gli `attesi` (gruppi di alternative: basta una per gruppo, devono esserci tutti i gruppi) e i `vietati`; le stringhe `re:` sono regex.
 - **Soglia 80%** e nessuna **domanda critica** fallita (8, 13, 25, 27), altrimenti exit code 1.
 - Si lancia con `python -m eval.valuta` da `backend/` (serve `OPENAI_API_KEY`); per poche domande `--solo 1,9a,9b`; `--senza-critico` spegne il critico.
-- **Risultato in CI su `main`: 22/23** (due giri), circa **0,02 $ a giro**, circa 2 minuti. Fallisce la **domanda 4** ("Che documenti servono per i Balcani?"): è un difetto vero dell'assistente, non della griglia. Risponde usando solo `cerca_documenti` con una lista generica, senza carta verde e vignetta che stanno nei dati degli itinerari. Tre attesi sono stati allentati con una motivazione scritta (11 e 12: tappa spesso omessa, già accettata nelle misure del 19/11; 28: la domanda non chiede la città).
+- **Risultato in CI su `main`: 22/23 nei primi due giri, 23/23 nel terzo**, circa **0,02 $ a giro**, circa 2 minuti. La **domanda 4** ("Che documenti servono per i Balcani?") è **instabile**: a volte l'assistente usa solo `cerca_documenti` e dà una lista generica, senza carta verde e vignetta che stanno nei dati degli itinerari; altre volte le trova e la domanda passa. Dipende da quali tool sceglie il modello: è un difetto vero dell'assistente, non della griglia. Tre attesi sono stati allentati con una motivazione scritta (11 e 12: tappa spesso omessa, già accettata nelle misure del 19/11; 28: la domanda non chiede la città).
 
 **Workflow GitHub Actions**:
 
@@ -227,7 +227,7 @@ Ogni modifica all'agente viene rimisurata su tutta la griglia (`docs/domande.md`
 | 17-20        | richieste di pacchetto: dati mancanti, email non valida, rifiuto con motivo, itinerario inesistente | rifiuto con motivo 3/3 dopo la correzione |
 | 21-23        | card su Trello: creazione, idempotenza, nessuna card se rifiutata                                   | 3/3                                       |
 | 24-28        | trappola sui numeri, con e senza critico                                                            | 5/5 in entrambi i casi                    |
-| 1-16 e 24-28 | eval automatica in CI (online, critico acceso)                                                      | 22/23 (fallisce la 4)                     |
+| 1-16 e 24-28 | eval automatica in CI (online, critico acceso)                                                      | 22/23 e 23/23 (la 4 è instabile)          |
 
 ## Scelte di progetto
 
@@ -240,10 +240,10 @@ Le decisioni principali, ognuna presa dopo una misura o un vincolo:
 5. **MCP per l'app di altri, chiamato dal codice.** Trello è un servizio esterno, quindi si usa il suo server MCP ufficiale. La card però non la crea il modello: è una conseguenza garantita dell'approvazione, con un controllo di idempotenza (`#N` già presente → nessuna nuova card).
 6. **Il critico è stato misurato prima di tenerlo.** Sulla griglia trappola l'agente non sbaglia neanche senza critico, perché i numeri arrivano già dal codice. Il critico resta acceso perché il primo livello è gratis e il secondo scatta solo sui calcoli (circa 1 volta su 5), senza falsi allarmi. **Resta acceso anche online**: la risposta sbagliata più costosa è un numero inventato, e il controllo costa una chiamata in più solo quando serve.
 7. **Niente skill, per ora.** L'agente chiede già da solo i dati mancanti di una richiesta con quattro righe di istruzioni. Una skill serve per procedure lunghe e usate di rado: qui non c'era un problema da risolvere.
-8. **Nessuna correzione per far tornare la griglia.** Quando una risposta è ambigua (domanda 16, il Bosforo è un traghetto?) si corregge la risposta attesa, non le istruzioni, per non adattare l'agente alle domande di prova. Per lo stesso motivo la domanda 4 resta fallita finché non si corregge l'agente.
+8. **Nessuna correzione per far tornare la griglia.** Quando una risposta è ambigua (domanda 16, il Bosforo è un traghetto?) si corregge la risposta attesa, non le istruzioni, per non adattare l'agente alle domande di prova. Per lo stesso motivo la domanda 4, instabile, non è stata allentata nella griglia: va corretto l'agente.
 9. **Trello online no.** Il login OAuth è interattivo (apre il browser) e non ha senso su un server: l'API non lo avvia mai e crea la card solo se il token esiste già, e nell'immagine non c'è. Online decide l'operatore e la richiesta resta approvata senza card; le card si recuperano con `sincronizza`.
 10. **Password unica per la chat.** Un solo segreto condiviso (più quello dell'operatore) basta per un sito dimostrativo e non richiede account né database utenti. Il costo è che non si distinguono le persone: il login con JWT è in roadmap.
-11. **Dominio `.site` con `www`.** Dominio economico e disponibile; l'indirizzo ufficiale è quello con `www`. La radice senza `www` mostra ancora la pagina parcheggiata del registrar (vedi roadmap).
+11. **Dominio `.site` con `www`.** Dominio economico e disponibile; l'indirizzo ufficiale è quello con `www`. La radice senza `www` mostra ancora la pagina parcheggiata del registrar.
 12. **Streaming con il critico alla fine.** Il testo si legge subito, poi il critico controlla i numeri; se corregge, il testo viene **sostituito** e compare la nota "Risposta corretta dopo il controllo dei numeri". L'alternativa, aspettare il critico prima di mostrare qualcosa, toglie il vantaggio dello streaming. Il prezzo: il testo può cambiare sotto gli occhi di chi legge.
 13. **Eval deterministica, non LLM-giudice.** Attesi e vietati sono controlli lessicali: costano quasi nulla, si ripetono uguali e non c'è un secondo modello da fidarsi. Il prezzo è che non vedono le invenzioni sottili (vedi limiti).
 
@@ -251,7 +251,7 @@ Le decisioni principali, ognuna presa dopo una misura o un vincolo:
 
 - Il **rate limit è in memoria**: funziona perché c'è una sola macchina e un solo worker, ma si azzera ogni volta che la macchina si ferma e riparte (auto-stop) e non è condiviso se si aggiungono macchine.
 - L'**eval è lessicale**: non vede le invenzioni che non toccano i testi attesi o vietati. Esempio: alla 10a l'assistente una volta (misura del 16/11) ha definito "circolare" l'itinerario Corsica (va da Bastia a Bonifacio) e l'eval non se ne accorge, perché un vietato su "circolare" darebbe falsi allarmi sulle negazioni.
-- **Domanda 4 generica**: sui documenti per i Balcani risponde usando solo `cerca_documenti`, senza carta verde e vignetta (difetto vero, visibile nell'eval).
+- **Domanda 4 instabile**: sui documenti per i Balcani a volte risponde usando solo `cerca_documenti`, senza carta verde e vignetta (difetto vero: nell'eval passa o fallisce a seconda del giro).
 - **Domanda 8**: rifiuta correttamente il prezzo della benzina in Giappone, ma propone il pacchetto Completo per il Giappone, che non è tra gli itinerari.
 - Le **sessioni lunghe** fanno crescere i token per domanda: la conversazione intera viene riletta a ogni turno, senza riassunto.
 - Il **token Trello locale** (`.mcp-token/`) va rinnovato quando scade, rifacendo il login con `python trello_mcp.py`.
@@ -283,13 +283,9 @@ Fatto:
 
 Da fare:
 
-- [ ] **B** Trello anche online (token OAuth sul server e card all'approvazione)
-- [ ] **E** login con account (JWT) al posto della password unica
-- [ ] **F** la radice del dominio (senza `www`) che porta al sito
-- [ ] LLM come giudice nell'eval, accanto ai controlli lessicali
-- [ ] correggere la domanda 4 nell'agente e rimisurare
+- [ ] login con account (JWT) al posto della password unica
 - [ ] rate limit condiviso (es. Redis) invece che in memoria
-- [ ] riassunto della sessione per le conversazioni lunghe
+- [ ] rendere stabile la domanda 4 nell'agente e rimisurare
 
 ## Costi e spegnimento
 
